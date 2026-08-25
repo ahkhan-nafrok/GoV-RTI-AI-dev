@@ -1,0 +1,3 @@
+import { AppShell, Breadcrumbs, PageHeader } from "@/components/site-shell";
+import { EmptyState } from "@/components/ui";
+export default function ExpressPage() { return <AppShell><Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Express beta" }]} /><PageHeader eyebrow="Future beta" title="Express Mode — Coming soon"><p>For experienced RTI users: direct authority selection, structured request questions, and lightweight shared validation.</p></PageHeader><div className="mt-8 max-w-2xl"><EmptyState title="Not connected in this build">Express has no API, AI, validation, or submission implementation yet. Use Guided RTI for the current P0 experience.</EmptyState></div></AppShell>; }

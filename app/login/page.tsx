@@ -1,0 +1,3 @@
+import { AppShell, Breadcrumbs, PageHeader } from "@/components/site-shell";
+import { EmptyState } from "@/components/ui";
+export default function LoginPage() { return <AppShell><Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Login" }]} /><PageHeader title="Account access"><p>Account access is reserved for a future product phase. No passwords, OTPs, or credentials are collected in this demo.</p></PageHeader><div className="mt-8 max-w-2xl"><EmptyState title="Demo login unavailable">You can explore the Guided journey and synthetic case history without an account.</EmptyState></div></AppShell>; }

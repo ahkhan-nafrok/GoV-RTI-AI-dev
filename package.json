@@ -1,0 +1,46 @@
+{
+  "name": "rti-guidance",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-powered citizen guidance layer for Central Government RTI (Build What Moves India) — Guided route only for the hackathon build.",
+  "engines": {
+    "node": ">=22.0.0 <23.0.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "4.0.40",
+    "ai": "7.0.60",
+    "better-sqlite3": "12.10.1",
+    "drizzle-orm": "0.44.5",
+    "nanoid": "5.1.11",
+    "next": "16.2.12",
+    "openai": "^7.5.0",
+    "react": "19.1.9",
+    "react-dom": "19.1.9",
+    "zod": "4.1.13"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.2.4",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "22.19.16",
+    "@types/react": "19.1.17",
+    "@types/react-dom": "19.1.11",
+    "dotenv": "^17.4.2",
+    "drizzle-kit": "0.31.8",
+    "eslint": "9.38.0",
+    "eslint-config-next": "16.2.12",
+    "postcss": "8.5.20",
+    "tailwindcss": "4.2.4",
+    "tsx": "4.23.12",
+    "typescript": "5.9.3"
+  }
+}
