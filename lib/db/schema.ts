@@ -19,9 +19,7 @@ export const journeys = sqliteTable("journeys", {
 
 export const authorityMatches = sqliteTable("authority_matches", {
   id: text("id").primaryKey(),
-  journeyId: text("journey_id")
-    .notNull()
-    .references(() => journeys.id),
+  journeyId: text("journey_id").references(() => journeys.id), // was .notNull()
   matchResultJson: text("match_result_json").notNull(),
   selectedAuthorityId: text("selected_authority_id"),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
@@ -29,9 +27,7 @@ export const authorityMatches = sqliteTable("authority_matches", {
 
 export const generatedRequests = sqliteTable("generated_requests", {
   id: text("id").primaryKey(),
-  journeyId: text("journey_id")
-    .notNull()
-    .references(() => journeys.id),
+  journeyId: text("journey_id").references(() => journeys.id), // was .notNull()
   requestJson: text("request_json").notNull(),
   validationJson: text("validation_json"),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
@@ -39,14 +35,10 @@ export const generatedRequests = sqliteTable("generated_requests", {
 
 export const submissions = sqliteTable("submissions", {
   id: text("id").primaryKey(),
-  journeyId: text("journey_id")
-    .notNull()
-    .references(() => journeys.id),
+  journeyId: text("journey_id").references(() => journeys.id), // was .notNull()
   authorityId: text("authority_id").notNull(),
   questionsJson: text("questions_json").notNull(),
   registrationNumber: text("registration_number").notNull(),
-  // Hackathon-scope flag — always true; kept explicit rather than implied,
-  // per the brief's "clearly labelled simulated submission" requirement.
   simulated: integer("simulated", { mode: "boolean" }).notNull().default(true),
   submittedAt: integer("submitted_at", { mode: "timestamp" }).notNull(),
 });
