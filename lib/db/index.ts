@@ -5,13 +5,21 @@
  * drizzle directly. They import { db } from here.
  *
  * This is also the enforcement point for "no real PII persisted"
- * (OPTIMIZATION_AND_SECURITY.md §6, rule 6) — see assertNoPii below.
- * It's a real code check, not a comment.
+ * (OPTIMIZATION_AND_SECURITY.md §6, rule 6) — see assertNoPii/redactPii
+ * below. It's a real code check, not a comment.
  *
- * CHANGED: assertNoPii now throws a named PiiRejectedError instead of a
- * plain Error, so route handlers can catch it specifically and return a
- * clear 400 with an actionable message — instead of falling through to
- * a generic 500/502 that gives the citizen no idea what went wrong.
+ * assertNoPii throws a named PiiRejectedError so route handlers can
+ * catch it specifically and return a clear 400 — instead of falling
+ * through to a generic 500/502 that gives the citizen no idea what
+ * went wrong.
+ *
+ * ADDED: redactPii — the counterpart for AI-GENERATED text, not citizen
+ * input. assertNoPii rejects citizen input outright (the citizen can
+ * rephrase and resubmit); AI output can't be "rephrased" by anyone
+ * downstream of the model call, and blaming the citizen for something
+ * the model wrote would be wrong. This silently strips matches instead
+ * of throwing. Applied in lib/services/responseService.ts, just before
+ * any AI-generated interpretation/analysis/next-action is persisted.
  */
 
 import Database from "better-sqlite3";
@@ -48,10 +56,19 @@ export class PiiRejectedError extends Error {
   }
 }
 
+/** Citizen-input boundary — rejects outright. */
 export function assertNoPii(value: string): void {
   for (const pattern of PII_PATTERNS) {
     if (pattern.test(value)) {
       throw new PiiRejectedError();
     }
   }
+}
+
+/** AI-output boundary — redacts silently, never throws. */
+export function redactPii(value: string): string {
+  return value
+    .replace(/\b\d{4}\s?\d{4}\s?\d{4}\b/g, "[REDACTED]")
+    .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g, "[REDACTED]")
+    .replace(/\b\d{6}\b.{0,20}\bOTP\b/gi, "[REDACTED]");
 }
