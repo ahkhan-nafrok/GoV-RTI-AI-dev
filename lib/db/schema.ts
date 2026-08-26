@@ -64,3 +64,28 @@ export const officialResponses = sqliteTable("official_responses", {
   nextActionJson: text("next_action_json"),
   receivedAt: integer("received_at", { mode: "timestamp" }).notNull(),
 });
+/**
+ * Express journeys — deliberately its own table, not reused Guided
+ * rows. Express's shape (authority chosen upfront, no candidates, no
+ * suitability, citizen-authored questions) doesn't map onto Guided's
+ * journey rows without a pile of nullable columns that don't apply.
+ * Rule 1 (reuse validateRequest/generateStructured plumbing) is about
+ * not duplicating LOGIC — not about reusing tables.
+ *
+ * stage is server-side truth: 'draft' | 'checked' | 'submitted'.
+ * Editing a 'checked' row demotes it back to 'draft' and clears
+ * authorityFitJson/overridden — an edited draft must re-earn its
+ * check. 'submitted' is terminal and immutable (see expressService.ts).
+ */
+export const expressJourneys = sqliteTable("express_journeys", {
+  id: text("id").primaryKey(),
+  authorityId: text("authority_id").notNull(),
+  questionsJson: text("questions_json").notNull(),
+  stage: text("stage").notNull().default("draft"),
+  authorityFitJson: text("authority_fit_json"),
+  overridden: integer("overridden", { mode: "boolean" }).notNull().default(false),
+  registrationNumber: text("registration_number"),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+  submittedAt: integer("submitted_at", { mode: "timestamp" }),
+});
