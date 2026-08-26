@@ -1,18 +1,24 @@
 /**
- * CHANGED: interpretStatus/analyzeResponse/recommendNextAction all
- * return objects with submissionId and source OMITTED (they're called
- * with .omit({ submissionId: true, source: true }) in lib/ai/*.ts,
- * deliberately — the model shouldn't be asked to invent those fields).
- * Those two fields are now merged back on here, before persistence and
- * before the value is returned to the caller. Previously they were
- * missing entirely from the persisted JSON, which would throw the
- * moment any future code tried to parse a stored row back through its
- * real schema (StatusInterpretation / ResponseAnalysis / NextAction all
- * require submissionId and source).
+ * CHANGED (earlier pass): interpretStatus/analyzeResponse/
+ * recommendNextAction all return objects with submissionId and source
+ * OMITTED (they're called with .omit({ submissionId: true, source: true })
+ * in lib/ai/*.ts, deliberately — the model shouldn't be asked to invent
+ * those fields). Those two fields are merged back on here, before
+ * persistence and before the value is returned to the caller.
+ *
+ * CHANGED (this pass): every AI-generated string field is now passed
+ * through redactPii() before being wrapped for persistence. assertNoPii
+ * only ever covered CITIZEN input (rawProblem, responseText) — anything
+ * the MODEL generates (interpretation text, per-question analysis,
+ * next-action explanation) was never checked, despite lib/db/index.ts's
+ * stated goal of "no real PII persisted." This closes that gap without
+ * introducing a new failure mode: redaction is silent, never throws,
+ * and is a no-op when no PII-shaped pattern is present (the overwhelming
+ * majority case).
  */
 
 import { nanoid } from "nanoid";
-import { db, assertNoPii } from "@/lib/db";
+import { db, assertNoPii, redactPii } from "@/lib/db";
 import { submissions, statusEvents, officialResponses } from "@/lib/db/schema";
 import { interpretStatus } from "@/lib/ai/statusInterpreter";
 import { analyzeResponse } from "@/lib/ai/responseAnalyzer";
@@ -53,6 +59,8 @@ export async function recordStatus(args: {
   const rawInterpretation = await interpretStatus(args.officialStatusRaw);
   const interpretation = {
     ...rawInterpretation,
+    explanation: redactPii(rawInterpretation.explanation),
+    whatToDoNow: redactPii(rawInterpretation.whatToDoNow),
     submissionId: args.submissionId,
     source: "ai_interpretation" as const,
   };
@@ -82,6 +90,11 @@ export async function processOfficialResponse(args: {
   });
   const analysis = {
     ...rawAnalysis,
+    perQuestion: rawAnalysis.perQuestion.map((item) => ({
+      ...item,
+      explanation: redactPii(item.explanation),
+    })),
+    overallAssessment: redactPii(rawAnalysis.overallAssessment),
     submissionId: args.submissionId,
     source: "ai_interpretation" as const,
   };
@@ -89,6 +102,7 @@ export async function processOfficialResponse(args: {
   const rawNextAction = await recommendNextAction(analysis);
   const nextAction = {
     ...rawNextAction,
+    explanation: redactPii(rawNextAction.explanation),
     submissionId: args.submissionId,
     source: "ai_recommendation" as const,
   };
