@@ -24,6 +24,7 @@ const WINDOW_MS = 60_000;
 const DEFAULT_MAX_REQUESTS_PER_WINDOW = 20;
 const ROUTE_MAX_REQUESTS_PER_WINDOW: Record<string, number> = {
   "validate-request": 40,
+  "express-draft-patch": 40,
 };
 
 const hits = new Map<string, number[]>();
@@ -48,3 +49,4 @@ export function checkRateLimit(
 export function getClientIp(headers: Headers): string {
   return headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
 }
+
