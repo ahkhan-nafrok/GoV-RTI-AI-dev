@@ -15,6 +15,13 @@
       "when": 1787695153595,
       "tag": "0001_milky_mathemanic",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1787703993947,
+      "tag": "0002_material_ser_duncan",
+      "breakpoints": true
     }
   ]
 }
