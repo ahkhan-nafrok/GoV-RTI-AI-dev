@@ -14,7 +14,7 @@
  * resubmitting an already-submitted draft returns the existing
  * registrationNumber instead of minting a second one.
  *
- * FIX (this revision): createExpressDraft() previously required a
+ * FIX (earlier pass): createExpressDraft() previously required a
  * valid authorityId and non-empty questions at creation time — but the
  * entry flow (app/(express)/express/page.tsx) creates an EMPTY shell
  * before the citizen has chosen anything, then redirects into
@@ -33,6 +33,33 @@
  * check (nothing to check in blank text) but kept in the persisted
  * array so the citizen doesn't lose an in-progress blank field on
  * autosave.
+ *
+ * FIX (this pass, AUDIT.md §2.4): the PII check has been MOVED off
+ * updateExpressDraft() (autosave, fired on a 600ms debounce on every
+ * keystroke) and now only runs once, in runExpressCheck(), at the
+ * point the citizen actually tries to proceed past drafting — the same
+ * "check once, at the boundary" pattern Guided already uses (see
+ * requestService.ts's startJourney(), which checks PII once on intake
+ * submission, not per keystroke).
+ *
+ * Why: assertNoPii()'s Aadhaar-shaped pattern matches ANY 12-digit
+ * run, not just Aadhaar numbers. With the check on every autosave, a
+ * citizen mid-typing a legitimate long reference number (a PF account
+ * number, a transaction id) could get a hard error thrown WHILE THEY
+ * WERE STILL TYPING, before the sentence was even finished — a real
+ * risk of interrupting a live demo or a real citizen's flow for no
+ * reason. Moving the check to the check-stage boundary means autosave
+ * always succeeds (nothing is silently dropped or blocked while
+ * drafting), and the PII rejection still fires — just once, at a
+ * point where the citizen has actually finished writing and it's a
+ * meaningful moment to stop them, exactly mirroring how Guided already
+ * behaves.
+ *
+ * This does mean a draft with PII-shaped text can sit in the database
+ * for as long as the citizen is still drafting (unsubmitted, editable,
+ * same trust boundary as any other in-progress draft) — acceptable for
+ * this product's scope, and no worse than Guided's own rawProblem,
+ * which is likewise only checked once, at its own submission boundary.
  */
 
 import { nanoid } from "nanoid";
@@ -92,7 +119,11 @@ function rowToRecord(row: typeof expressJourneys.$inferSelect): ExpressDraftReco
   };
 }
 
-/** Only checks non-blank question text — a blank in-progress field has nothing to scan. */
+/**
+ * Only checks non-blank question text — a blank in-progress field has
+ * nothing to scan. Called ONLY from runExpressCheck() now (see FIX
+ * above) — not from updateExpressDraft()/autosave.
+ */
 function assertQuestionsClean(questions: ExpressQuestion[]) {
   for (const q of questions) {
     if (q.text.trim().length > 0) assertNoPii(q.text);
@@ -102,9 +133,8 @@ function assertQuestionsClean(questions: ExpressQuestion[]) {
 /**
  * Creates an empty shell — no authority, one blank question stub.
  * The citizen fills both in on /express/draft/[id]. Nothing here needs
- * validating yet; validation happens at updateExpressDraft (autosave)
- * and, more meaningfully, at runExpressCheck / the deterministic gate
- * before a citizen can proceed past draft.
+ * validating yet; validation happens at runExpressCheck / the
+ * deterministic gate before a citizen can proceed past draft.
  */
 export async function createExpressDraft(): Promise<ExpressDraftRecord> {
   const id = nanoid();
@@ -153,6 +183,11 @@ export async function getExpressDraft(id: string): Promise<ExpressDraftRecord> {
  * checked against the curated dataset. This is what makes autosave
  * safe to fire from the very first keystroke, before an authority is
  * chosen, without erroring on every call.
+ *
+ * FIX (AUDIT.md §2.4): no longer calls assertQuestionsClean() here —
+ * see file header. Autosave persists whatever the citizen has typed
+ * so far, PII-shaped or not; the check now happens once, in
+ * runExpressCheck(), when the citizen tries to proceed.
  */
 export async function updateExpressDraft(args: {
   id: string;
@@ -166,7 +201,6 @@ export async function updateExpressDraft(args: {
   if (args.authorityId !== "" && !getAuthorityById(args.authorityId)) {
     throw new ExpressInvalidAuthorityError();
   }
-  assertQuestionsClean(args.questions);
 
   const now = new Date();
   await db
@@ -192,6 +226,12 @@ export async function updateExpressDraft(args: {
   };
 }
 
+/**
+ * FIX (AUDIT.md §2.4): now calls assertQuestionsClean() — this is the
+ * single point where PII is checked for Express, at the moment the
+ * citizen tries to move past drafting into the check stage. See file
+ * header for why this moved here from updateExpressDraft().
+ */
 export async function runExpressCheck(id: string): Promise<ExpressDraftRecord> {
   const existing = await getExpressDraft(id);
   if (existing.stage === "submitted") {
@@ -208,6 +248,9 @@ export async function runExpressCheck(id: string): Promise<ExpressDraftRecord> {
   if (cleanQuestions.length === 0) {
     throw new ExpressLockedError("Add at least one question before continuing.");
   }
+
+  // PII boundary — once, here, not on every autosave keystroke.
+  assertQuestionsClean(cleanQuestions);
 
   const { authorityFit } = await validateExpressDraft({
     authorityId: existing.authorityId,
