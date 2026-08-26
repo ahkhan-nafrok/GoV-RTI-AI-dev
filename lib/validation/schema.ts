@@ -277,3 +277,33 @@ export const NextAction = z.object({
   source: z.literal("ai_recommendation"),
 });
 export type NextAction = z.infer<typeof NextAction>;
+
+// ---------------------------------------------------------------------------
+// Express route — citizen-authored draft, authority chosen upfront by
+// the citizen (no AI matching). Deliberately separate from
+// RequestQuestion (Guided's AI-generated shape): a citizen-written
+// question has no seeksRecordedInformation self-check to assert.
+// ---------------------------------------------------------------------------
+export const ExpressQuestion = z.object({
+  id: z.string().min(1),
+  text: z.string().max(500), // no .min(1) — blank is a valid mid-draft state
+});
+export type ExpressQuestion = z.infer<typeof ExpressQuestion>;
+
+export const ExpressStage = z.enum(["draft", "checked", "submitted"]);
+export type ExpressStage = z.infer<typeof ExpressStage>;
+
+// AI-facing (Express authority-fit check) — describe(), not min/max,
+// same strict-mode-safe pattern as AuthorityCandidate above.
+export const ExpressAuthorityFit = z.object({
+  matches: z.boolean(),
+  confidence: z.enum(["high", "medium", "low"]),
+  reason: z.string().describe("1-2 sentences, under ~400 characters, explaining the fit or the mismatch."),
+  suggestedAuthorityId: z
+    .string()
+    .nullable()
+    .describe(
+      "Must exactly match an id from the curated authority list. Populated only when matches is false and a clearly better authority is identifiable; null otherwise.",
+    ),
+});
+export type ExpressAuthorityFit = z.infer<typeof ExpressAuthorityFit>;
