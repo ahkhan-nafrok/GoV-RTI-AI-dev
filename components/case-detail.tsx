@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AIInterpretationCard, AIRecommendationCard, OfficialSourceCard, StatusBadge, ErrorState } from "@/components/ui";
+import { ResponseSubmitForm } from "@/components/response-submit-form";
 import { getCaseDetailBySubmissionId, computeDeadlineInfo } from "@/lib/services/caseLookupService";
 import { getAuthorityById } from "@/lib/authorities/search";
 import { STATUS_LABELS } from "@/lib/content/status-labels";
@@ -13,6 +14,14 @@ import { STATUS_LABELS } from "@/lib/content/status-labels";
  * no "use client" in the chain — none of them await CaseDetail
  * themselves, they just place it as JSX, which Next's App Router
  * already supports for async components rendered this way.
+ *
+ * FIX (AUDIT.md §4): the "no response has been recorded" branch below
+ * previously just displayed a static message — there was no way for a
+ * citizen to actually submit their real response for analysis anywhere
+ * in the app. It now renders <ResponseSubmitForm>, which POSTs to the
+ * already-fully-built /api/guided/analyze-response pipeline. This was
+ * a UI gap only — lib/services/responseService.ts's
+ * processOfficialResponse() needed no changes.
  */
 export async function CaseDetail({
   id,
@@ -116,9 +125,7 @@ export async function CaseDetail({
           </>
         )}
         {focus === "response" && !record.officialResponse && (
-          <OfficialSourceCard>
-            <p>No response has been recorded for this case yet.</p>
-          </OfficialSourceCard>
+          <ResponseSubmitForm submissionId={record.submissionId} questions={record.questions} />
         )}
 
         {focus === "next-action" && record.cachedNextAction && (
