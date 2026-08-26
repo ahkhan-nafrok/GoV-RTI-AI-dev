@@ -50,24 +50,27 @@ export function DraftAndCheckStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.journeyId, state.matchId, state.selectedAuthority, state.suitability]);
 
-  function runValidation(requestId: string, questions: typeof state.questions) {
-    if (!state.selectedAuthority) return;
-    fetch("/api/guided/validate-request", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        requestId,
-        authorityId: state.selectedAuthority.authorityId,
-        questions,
-      }),
+function runValidation(requestId: string, questions: typeof state.questions) {
+  if (!state.selectedAuthority) return;
+  fetch("/api/guided/validate-request", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      requestId,
+      authorityId: state.selectedAuthority.authorityId,
+      questions,
+    }),
+  })
+    .then((r) => r.json())
+    .then((json: { validation: RequestValidation } | { error: string }) => {
+      if ("error" in json) {
+        dispatch({ type: "STAGE_ERROR", message: json.error });
+        return;
+      }
+      dispatch({ type: "VALIDATION_UPDATED", validation: json.validation });
     })
-      .then((r) => r.json())
-      .then((json: { validation: RequestValidation } | { error: string }) => {
-        if ("error" in json) return;
-        dispatch({ type: "VALIDATION_UPDATED", validation: json.validation });
-      });
-  }
-
+    .catch(() => dispatch({ type: "STAGE_ERROR", message: guidedCopy.shared.genericError }));
+}
   function editQuestion(id: string, text: string) {
     const updated = state.questions.map((q) => (q.id === id ? { ...q, text } : q));
     dispatch({ type: "QUESTIONS_EDITED", questions: updated });
