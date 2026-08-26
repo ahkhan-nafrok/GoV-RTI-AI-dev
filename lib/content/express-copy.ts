@@ -1,0 +1,35 @@
+export const expressCopy = {
+  entry: {
+    heading: "Express",
+    subheading: "For people who already know RTI and want speed. Pick the office, write your own questions.",
+    ctaPrimary: "Start draft",
+  },
+  draft: {
+    heading: "Your draft",
+    subheading: "Choose an authority and write your own questions — nothing is generated for you.",
+    addQuestion: "Add another question",
+    removeQuestion: "Remove",
+    lastSavedPrefix: "Last saved",
+    saving: "Saving…",
+    ctaPrimary: "Continue to check",
+  },
+  check: {
+    heading: "Quick check",
+    matchGoodHeading: "Authority likely correct",
+    matchBadHeading: "This may not be the right authority",
+    suggestedLabel: "Suggested instead",
+    useSuggested: "Use suggested authority",
+    keepMine: "Keep my selection",
+    backToDraft: "Back to draft",
+    ctaPrimary: "Proceed to filing",
+  },
+  file: {
+    heading: "Review and file",
+    demoNoticeHeading: "This is a demo record",
+    demoNoticeBody: "Nothing has actually been submitted to the Government of India.",
+    registrationLabel: "Reference number",
+    ctaPrimary: "File now",
+    filedHeading: "Filed",
+    filedBody: "This request has been recorded. There is nothing further to edit.",
+  },
+} as const;
