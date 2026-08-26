@@ -49,9 +49,17 @@ export const grievanceChannels: GrievanceChannel[] = [
     category: "pension_grievance",
     label: "Pension not credited or delayed",
     description:
-      "Pension disbursal issues go through the Centralized Pension Grievance Redressal system, which can directly act on your case.",
-    whereToGo: "File on the CPENGRAMS portal using your PPO number.",
-    url: "https://cpenGrams.gov.in/", // NOTE: placeholder — verify exact CPENGRAMS URL before demo/production
+      "Pension disbursal issues can be filed directly on CPGRAMS, the government's central grievance redressal system, which routes pension complaints to the right department automatically.",
+    whereToGo: "File on the CPGRAMS portal, citing your PPO number.",
+    // FIX (AUDIT.md §2.3): the previous URL here — "https://cpenGrams.gov.in/"
+    // — is not a resolvable domain (wrong casing, wrong TLD structure; a
+    // dedicated "CPENGRAMS" pension portal at that address doesn't exist).
+    // general_grievance below already pointed at the real, correct
+    // CPGRAMS URL — pension complaints route through the same portal, so
+    // this now points at the same verified URL instead of a dead link.
+    // If you have a real, verified pension-specific sub-URL, swap it in —
+    // this is a safe, working fallback, not a permanent answer.
+    url: "https://pgportal.gov.in/",
   },
   {
     id: "ration_card",
