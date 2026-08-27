@@ -4,16 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { OfficialSiteShell } from "@/components/official/site-shell";
 import { CaptchaWidget } from "@/components/official/captcha-widget";
+import { IconShield } from "@/components/home/icons";
 
-/**
- * Mirrors https://rtionline.gov.in/appeal/firstAppeal.php
- *
- * Real portal validates reg no + email against the original RTI record
- * before letting the user proceed. Decision on record: this replica does
- * NOT do that lookup — any registration number + email combination is
- * accepted, since there's no real backing RTI record to validate against.
- * This is a deliberate scope cut for the demo, not an oversight.
- */
 export default function SubmitFirstAppealGate() {
   const router = useRouter();
   const [regNo, setRegNo] = useState("");
@@ -37,64 +29,70 @@ export default function SubmitFirstAppealGate() {
 
   return (
     <OfficialSiteShell>
-      <h2 className="mb-1 text-lg font-bold text-[#8b1a1a]">Online RTI First Appeal Form</h2>
-      <p className="mb-6 text-[12px] text-[#444]">
+      <div className="flex items-center gap-3">
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[color:var(--color-navy-soft)] text-[color:var(--color-navy)]">
+          <IconShield className="size-5" />
+        </span>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-saffron)]">
+            First Appeal
+          </p>
+          <h2 className="mt-0.5 text-2xl font-bold tracking-tight text-[color:var(--color-ink)]">
+            Online RTI First Appeal Form
+          </h2>
+        </div>
+      </div>
+      <p className="mt-4 text-sm leading-6 text-[color:var(--color-ink-soft)]">
         If request registration no. is available please provide in the box given below.
       </p>
 
-      <form onSubmit={handleSubmit} className="rounded border border-[#c9c9c9] bg-white p-6">
-        <table className="w-full border-collapse text-[13px]">
-          <tbody>
-            <tr className="border-b border-[#eee]">
-              <td className="w-56 py-3 align-top">
-                <span className="text-[#8b1a1a]">*</span> RTI Request Registration No.
-              </td>
-              <td className="py-3">
-                <input
-                  value={regNo}
-                  onChange={(e) => setRegNo(e.target.value)}
-                  placeholder="e.g. DOPTR/E/2026/00123"
-                  className="w-72 rounded border border-[#999] px-2 py-1"
-                />
-                {attempted && !regNo.trim() && (
-                  <p className="mt-1 text-[11px] text-[#8b1a1a]">This field is required.</p>
-                )}
-              </td>
-            </tr>
-            <tr className="border-b border-[#eee]">
-              <td className="py-3 align-top">
-                <span className="text-[#8b1a1a]">*</span> Enter Email Id
-              </td>
-              <td className="py-3">
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-72 rounded border border-[#999] px-2 py-1"
-                />
-                {attempted && !email.trim() && (
-                  <p className="mt-1 text-[11px] text-[#8b1a1a]">This field is required.</p>
-                )}
-              </td>
-            </tr>
-            <tr>
-              <td className="py-3 align-top">
-                <span className="text-[#8b1a1a]">*</span> Enter Security Code
-              </td>
-              <td className="py-3">
-                <CaptchaWidget onVerifiedChange={setCaptchaVerified} />
-                {attempted && !captchaVerified && (
-                  <p className="mt-1 text-[11px] text-[#8b1a1a]">Please enter the correct security code.</p>
-                )}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <form
+        onSubmit={handleSubmit}
+        className="mt-6 space-y-6 rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 shadow-sm sm:p-8"
+      >
+        <div>
+          <label className="block text-sm font-medium text-[color:var(--color-ink)]">
+            <span className="text-[color:var(--color-error)]">*</span> RTI Request Registration No.
+          </label>
+          <input
+            value={regNo}
+            onChange={(e) => setRegNo(e.target.value)}
+            placeholder="e.g. DOPTR/E/2026/00123"
+            className="mt-1.5 w-full max-w-sm rounded-lg border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] px-3 py-2.5 text-sm text-[color:var(--color-ink)] outline-none focus-visible:border-[color:var(--color-navy)] sm:w-72"
+          />
+          {attempted && !regNo.trim() && (
+            <p className="mt-1.5 text-xs font-medium text-[color:var(--color-error)]">This field is required.</p>
+          )}
+        </div>
 
-        <div className="mt-6 flex justify-center">
+        <div>
+          <label className="block text-sm font-medium text-[color:var(--color-ink)]">
+            <span className="text-[color:var(--color-error)]">*</span> Enter Email Id
+          </label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="mt-1.5 w-full max-w-sm rounded-lg border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] px-3 py-2.5 text-sm text-[color:var(--color-ink)] outline-none focus-visible:border-[color:var(--color-navy)] sm:w-72"
+          />
+          {attempted && !email.trim() && (
+            <p className="mt-1.5 text-xs font-medium text-[color:var(--color-error)]">This field is required.</p>
+          )}
+        </div>
+
+        <div>
+          <CaptchaWidget onVerifiedChange={setCaptchaVerified} />
+          {attempted && !captchaVerified && (
+            <p className="mt-1.5 text-xs font-medium text-[color:var(--color-error)]">
+              Please enter the correct security code.
+            </p>
+          )}
+        </div>
+
+        <div className="flex justify-center pt-2">
           <button
             type="submit"
-            className="rounded bg-[#8b1a1a] px-6 py-2 text-[13px] font-bold text-white hover:bg-[#701515]"
+            className="rounded-full bg-[color:var(--color-navy)] px-8 py-3 text-sm font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)]"
           >
             Submit
           </button>
