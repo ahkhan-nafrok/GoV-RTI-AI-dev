@@ -1,8 +1,24 @@
-import Link from "next/link";
-import { AppShell } from "@/components/site-shell";
-
-const actions = [["Start Guided RTI", "Describe your situation before drafting a request.", "/submit-request"], ["Submit First Appeal", "Prepare for the official first-appeal process.", "/submit-first-appeal"], ["Check status", "Understand a status without replacing the official record.", "/view-status"], ["View history", "Explore synthetic demo journeys and their lifecycle.", "/view-history"]] as const;
+import { SiteFooter, SiteHeader } from "@/components/site-shell";
+import { HeroSection } from "@/components/home/hero-section";
+import { RtiQueryCard } from "@/components/home/rti-query-card";
+import { ExampleCategories } from "@/components/home/example-categories";
+import { HowItWorks } from "@/components/home/how-it-works";
+import { TrustSection, DisclaimerBanner } from "@/components/home/trust-section";
 
 export default function HomePage() {
-  return <AppShell><section className="grid items-center gap-10 rounded-3xl bg-slate-950 px-6 py-12 text-white sm:px-10 lg:grid-cols-[1.2fr_0.8fr] lg:px-14"><div><p className="text-sm font-semibold uppercase tracking-[0.14em] text-teal-300">Central Government RTI guidance</p><h1 className="mt-3 max-w-2xl text-4xl font-bold tracking-tight sm:text-5xl">Understand your RTI journey before you submit.</h1><p className="mt-5 max-w-xl text-lg leading-8 text-slate-300">Turn a real-world problem into clear information needs, a carefully checked request, and understandable next steps.</p><Link href="/submit-request" className="mt-7 inline-block rounded-lg bg-teal-400 px-5 py-3 font-semibold text-slate-950 hover:bg-teal-300">Start Guided RTI</Link></div><div className="rounded-2xl border border-slate-700 bg-slate-900/70 p-6 text-sm leading-6 text-slate-300"><p className="font-semibold text-white">A guidance layer, not the official portal</p><p className="mt-3">The official RTI Online portal remains the submission and transaction system. This application helps you understand, formulate, check, and interpret RTI requests.</p><p className="mt-3 text-teal-200">Central Government scope only. State Government authorities are outside RTI Online&apos;s Central Government scope.</p></div></section><section className="mt-12"><h2 className="text-2xl font-bold text-slate-950">Start where you are</h2><div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">{actions.map(([title, text, href]) => <Link key={href} href={href} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-400"><h3 className="font-semibold text-slate-950">{title}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{text}</p><span className="mt-4 inline-block text-sm font-semibold text-teal-800">Open →</span></Link>)}</div></section><section className="mt-12 rounded-2xl border border-teal-100 bg-teal-50 p-6"><h2 className="font-bold text-slate-950">Need help first?</h2><div className="mt-3 flex flex-wrap gap-4 text-sm font-semibold text-teal-800"><Link href="/faq">FAQ</Link><Link href="/user-manual">User manual</Link><Link href="/contact-us">Contact &amp; help</Link></div></section></AppShell>;
+  return (
+    <>
+      <SiteHeader />
+      <main>
+        <HeroSection>
+          <RtiQueryCard />
+        </HeroSection>
+        <ExampleCategories />
+        <HowItWorks />
+        <TrustSection />
+        <DisclaimerBanner />
+      </main>
+      <SiteFooter />
+    </>
+  );
 }
