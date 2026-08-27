@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type Dispatch } from "react";
 import Link from "next/link";
 import { AIInterpretationCard, ErrorState } from "@/components/ui";
+import { AIWorkingCard } from "./shared/AILoadingState";
 import { StageError } from "./shared/StageError";
 import { AuthorityBrowser } from "./shared/AuthorityBrowser";
 import { guidedCopy } from "@/lib/content/guided-copy";
@@ -20,13 +21,12 @@ const CONFIDENCE_LABEL: Record<AuthorityCandidate["confidence"], string> = {
   low: guidedCopy.authority.confidenceLow,
 };
 
-/**
- * FIXES the old component's silent `candidates[0]` selection. When more
- * than one candidate comes back, the citizen must actively pick one —
- * nothing is auto-selected. When exactly one comes back, it's shown
- * with its reasoning and a single continue action (still a deliberate
- * click, not an invisible default).
- */
+const CONFIDENCE_TONE: Record<AuthorityCandidate["confidence"], string> = {
+  high: "bg-[color:var(--color-ashoka-soft)] text-[color:var(--color-ashoka)]",
+  medium: "bg-[color:var(--color-saffron-soft)] text-[color:var(--color-saffron)]",
+  low: "bg-[color:var(--color-navy-soft)] text-[color:var(--color-ink-faint)]",
+};
+
 export function AuthorityStep({
   state,
   dispatch,
@@ -71,9 +71,6 @@ export function AuthorityStep({
   }
 
   useEffect(() => {
-    // Fetch once per stage entry. Guards against re-fetching on every
-    // re-render, but a fresh mount (e.g. re-entering this stage) will
-    // fetch again — candidates aren't cached across stage re-entry.
     if (fetchedRef.current) return;
     if (state.candidates.length > 0 || state.noConfidentMatch) return;
     fetchedRef.current = true;
@@ -86,9 +83,6 @@ export function AuthorityStep({
   }
 
   function confirmManualSelection(authority: Authority) {
-    // Not an AI match — confidence: "low" and the reason string say so
-    // explicitly, so nothing downstream (DraftAndCheckStep, generated
-    // request copy, etc.) can be mistaken for an AI-endorsed pick.
     confirmSelection({
       authorityId: authority.id,
       confidence: "low",
@@ -98,9 +92,9 @@ export function AuthorityStep({
 
   if (state.loading) {
     return (
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-950">{guidedCopy.authority.heading}</h2>
-        <p className="mt-3 text-sm text-slate-600">Finding the right office…</p>
+      <section className="space-y-4">
+        <h2 className="text-lg font-semibold text-[color:var(--color-ink)]">{guidedCopy.authority.heading}</h2>
+        <AIWorkingCard phrases={["Reviewing what you've shared…", "Finding the right office…"]} />
       </section>
     );
   }
@@ -108,7 +102,7 @@ export function AuthorityStep({
   if (state.stageError) {
     return (
       <section>
-        <h2 className="mb-3 text-lg font-semibold text-slate-950">{guidedCopy.authority.heading}</h2>
+        <h2 className="mb-3 text-lg font-semibold text-[color:var(--color-ink)]">{guidedCopy.authority.heading}</h2>
         <StageError message={state.stageError} onRetry={fetchCandidates} />
       </section>
     );
@@ -117,11 +111,11 @@ export function AuthorityStep({
   if (state.noConfidentMatch || (state.candidates.length === 0 && fetchedRef.current)) {
     return (
       <section className="space-y-5">
-        <h2 className="text-lg font-semibold text-slate-950">{guidedCopy.authority.noMatchHeading}</h2>
+        <h2 className="text-lg font-semibold text-[color:var(--color-ink)]">{guidedCopy.authority.noMatchHeading}</h2>
         <ErrorState>{guidedCopy.authority.noMatchBody}</ErrorState>
         <Link
           href="/contact-us"
-          className="inline-block rounded-lg border border-slate-300 px-4 py-2 font-semibold text-slate-700"
+          className="inline-block rounded-full border border-[color:var(--color-border-warm)] px-4 py-2 font-semibold text-[color:var(--color-ink-soft)] hover:border-[color:var(--color-navy)]"
         >
           {guidedCopy.authority.noMatchCta}
         </Link>
@@ -130,15 +124,14 @@ export function AuthorityStep({
     );
   }
 
-  // Single confident match — show it, one deliberate continue click.
   if (state.candidates.length === 1) {
     const candidate = state.candidates[0];
     const authority = getAuthorityById(candidate.authorityId);
     return (
       <section className="space-y-5">
-        <h2 className="text-lg font-semibold text-slate-950">{guidedCopy.authority.heading}</h2>
+        <h2 className="text-lg font-semibold text-[color:var(--color-ink)]">{guidedCopy.authority.heading}</h2>
         <AIInterpretationCard>
-          <p className="font-semibold text-slate-950">{authority?.name ?? candidate.authorityId}</p>
+          <p className="font-semibold text-[color:var(--color-ink)]">{authority?.name ?? candidate.authorityId}</p>
           <p className="mt-2">{guidedCopy.authority.singleMatchBody}</p>
           <p className="mt-2">
             <span className="font-semibold">{guidedCopy.authority.reasonLabel}: </span>
@@ -148,7 +141,7 @@ export function AuthorityStep({
         <button
           type="button"
           onClick={() => confirmSelection(candidate)}
-          className="rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white"
+          className="rounded-full bg-[color:var(--color-navy)] px-5 py-3 font-semibold text-white hover:bg-[color:var(--color-navy-hover)]"
         >
           {guidedCopy.authority.ctaPrimary}
         </button>
@@ -156,12 +149,11 @@ export function AuthorityStep({
     );
   }
 
-  // Multiple candidates — citizen must actively pick. Nothing pre-selected.
   return (
     <section className="space-y-5">
       <div>
-        <h2 className="text-lg font-semibold text-slate-950">{guidedCopy.authority.multiMatchHeading}</h2>
-        <p className="mt-2 text-sm text-slate-600">{guidedCopy.authority.multiMatchBody}</p>
+        <h2 className="text-lg font-semibold text-[color:var(--color-ink)]">{guidedCopy.authority.multiMatchHeading}</h2>
+        <p className="mt-2 text-sm text-[color:var(--color-ink-soft)]">{guidedCopy.authority.multiMatchBody}</p>
       </div>
 
       <div className="grid gap-3">
@@ -173,17 +165,19 @@ export function AuthorityStep({
               key={candidate.authorityId}
               type="button"
               onClick={() => setSelectedId(candidate.authorityId)}
-              className={`rounded-xl border p-4 text-left transition ${
-                isSelected ? "border-teal-700 bg-teal-50 ring-2 ring-teal-600" : "border-slate-200 bg-white hover:border-teal-300"
+              className={`rounded-xl border p-4 text-left transition-colors ${
+                isSelected
+                  ? "border-[color:var(--color-navy)] bg-[color:var(--color-navy-soft)] ring-2 ring-[color:var(--color-navy)]"
+                  : "border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] hover:border-[color:var(--color-navy)]"
               }`}
             >
               <div className="flex items-center justify-between gap-3">
-                <p className="font-semibold text-slate-950">{authority?.name ?? candidate.authorityId}</p>
-                <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+                <p className="font-semibold text-[color:var(--color-ink)]">{authority?.name ?? candidate.authorityId}</p>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${CONFIDENCE_TONE[candidate.confidence]}`}>
                   {CONFIDENCE_LABEL[candidate.confidence]}
                 </span>
               </div>
-              <p className="mt-2 text-sm text-slate-600">
+              <p className="mt-2 text-sm text-[color:var(--color-ink-soft)]">
                 <span className="font-semibold">{guidedCopy.authority.reasonLabel}: </span>
                 {candidate.reason}
               </p>
@@ -199,7 +193,7 @@ export function AuthorityStep({
           const candidate = state.candidates.find((c) => c.authorityId === selectedId);
           if (candidate) confirmSelection(candidate);
         }}
-        className="rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white disabled:opacity-50"
+        className="rounded-full bg-[color:var(--color-navy)] px-5 py-3 font-semibold text-white hover:bg-[color:var(--color-navy-hover)] disabled:opacity-50 disabled:hover:bg-[color:var(--color-navy)]"
       >
         {guidedCopy.authority.ctaPrimary}
       </button>
