@@ -2,7 +2,16 @@
 
 import { useState } from "react";
 import { AppShell, Breadcrumbs, PageHeader } from "@/components/site-shell";
-import { AIInterpretationCard, AIRecommendationCard, OfficialSourceCard, EmptyState, ErrorState, StatusBadge } from "@/components/ui";
+import {
+  AIInterpretationCard,
+  AIRecommendationCard,
+  OfficialSourceCard,
+  EmptyState,
+  ErrorState,
+  StatusBadge,
+  LoadingButtonLabel,
+} from "@/components/ui";
+import { IconLandmark, IconSparkle } from "@/components/home/icons";
 import { STATUS_LABELS } from "@/lib/content/status-labels";
 
 /**
@@ -13,13 +22,11 @@ import { STATUS_LABELS } from "@/lib/content/status-labels";
  * math below (days remaining / overdue) is computed server-side from
  * real dates, never from a model.
  *
- * The demo picker list exists because a real citizen (or a judge)
- * can't be expected to memorize a registration number — the input
- * field still mirrors the real portal's UX, but a visible list of
- * known demo cases makes this actually usable without that memory.
- *
- * Status labels live in lib/content/status-labels.ts, shared with
- * View History, so the two pages can't drift on wording.
+ * Retheme note: lookup(), handleSubmit(), and the CaseResult shape are
+ * unchanged. Visual layer only — token colors, spacing, icon accents,
+ * and a deadline progress bar (derived from the same
+ * deadline.daysElapsed/daysRemaining fields already in the response,
+ * no new data).
  */
 
 const DEMO_CASES = [
@@ -57,6 +64,25 @@ type CaseResult = {
   deemedRefusal?: boolean;
 };
 
+function DeadlineBar({ deadline }: { deadline: CaseResult["deadline"] }) {
+  const pct = Math.min(100, Math.round((deadline.daysElapsed / 30) * 100));
+  return (
+    <div className="mt-3">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[color:var(--color-border-warm)]">
+        <div
+          className={`h-full rounded-full ${deadline.isOverdue ? "bg-[color:var(--color-error)]" : "bg-[color:var(--color-navy)]"}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <p className="mt-1.5 text-xs font-medium text-[color:var(--color-ink-faint)]">
+        {deadline.isOverdue
+          ? `${Math.abs(deadline.daysRemaining)} days past the 30-day reply deadline`
+          : `${deadline.daysElapsed} of 30 days elapsed — ${deadline.daysRemaining} days remaining`}
+      </p>
+    </div>
+  );
+}
+
 export default function ViewStatusPage() {
   const [regNo, setRegNo] = useState("");
   const [result, setResult] = useState<CaseResult | null>(null);
@@ -91,35 +117,53 @@ export default function ViewStatusPage() {
     <AppShell>
       <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "View status" }]} />
       <PageHeader title="Check an RTI application status">
-        <p>Enter a registration number, or pick a demo case below. Official status and AI interpretation are always shown separately.</p>
+        <p>
+          Enter a registration number, or pick a demo case below. Official status and AI interpretation are always
+          shown separately.
+        </p>
       </PageHeader>
 
-      <form onSubmit={handleSubmit} className="mt-8 max-w-2xl rounded-xl border bg-white p-5">
-        <label htmlFor="regNo" className="font-semibold">Registration number</label>
+      <form
+        onSubmit={handleSubmit}
+        className="mt-8 max-w-2xl rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 shadow-sm"
+      >
+        <label htmlFor="regNo" className="text-sm font-semibold text-[color:var(--color-ink)]">
+          Registration number
+        </label>
         <input
           id="regNo"
           value={regNo}
           onChange={(e) => setRegNo(e.target.value)}
           placeholder="e.g. DOPTR/E/2026/10104"
-          className="mt-3 w-full rounded-lg border p-3"
+          className="mt-2 w-full rounded-lg border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] p-3 text-sm text-[color:var(--color-ink)] outline-none focus-visible:border-[color:var(--color-navy)]"
         />
-        <button type="submit" disabled={loading} className="mt-4 rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white disabled:opacity-60">
-          {loading ? "Checking…" : "Check status"}
+        <button
+          type="submit"
+          disabled={loading}
+          className="mt-4 rounded-full bg-[color:var(--color-navy)] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)] disabled:opacity-60 disabled:hover:bg-[color:var(--color-navy)]"
+        >
+          {loading ? <LoadingButtonLabel label="Checking…" /> : "Check status"}
         </button>
       </form>
 
-      <div className="mt-6 max-w-2xl">
-        <p className="text-sm font-semibold text-slate-700">Or try a demo case:</p>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+      <div className="mt-8 max-w-2xl">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-[color:var(--color-navy)]">
+          <IconSparkle className="size-4 text-[color:var(--color-saffron)]" />
+          Or try a demo case
+        </p>
+        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
           {DEMO_CASES.map((c) => (
             <button
               key={c.regNo}
               type="button"
-              onClick={() => { setRegNo(c.regNo); lookup(c.regNo); }}
-              className="rounded-lg border border-slate-200 bg-white p-3 text-left text-sm hover:border-teal-300 hover:bg-teal-50"
+              onClick={() => {
+                setRegNo(c.regNo);
+                lookup(c.regNo);
+              }}
+              className="rounded-xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-3.5 text-left text-sm transition-colors hover:border-[color:var(--color-navy)] hover:bg-[color:var(--color-navy-soft)]"
             >
-              <p className="font-mono text-xs text-slate-500">{c.regNo}</p>
-              <p className="mt-1 text-slate-800">{c.label}</p>
+              <p className="font-mono-num text-xs text-[color:var(--color-ink-faint)]">{c.regNo}</p>
+              <p className="mt-1 text-[color:var(--color-ink)]">{c.label}</p>
             </button>
           ))}
         </div>
@@ -138,32 +182,33 @@ export default function ViewStatusPage() {
       )}
 
       {result && (
-        <div className="mt-6 grid max-w-3xl gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-4">
-            <div>
-              <p className="text-xs font-semibold text-slate-500">{result.case.registrationNumber}</p>
-              <p className="mt-1 font-semibold text-slate-900">{result.case.authorityName}</p>
+        <div className="mt-8 grid max-w-3xl gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-5 shadow-sm">
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[color:var(--color-navy-soft)] text-[color:var(--color-navy)]">
+                <IconLandmark className="size-5" />
+              </span>
+              <div>
+                <p className="font-mono-num text-xs text-[color:var(--color-ink-faint)]">
+                  {result.case.registrationNumber}
+                </p>
+                <p className="mt-0.5 font-semibold text-[color:var(--color-ink)]">{result.case.authorityName}</p>
+              </div>
             </div>
             <StatusBadge status={STATUS_LABELS[result.officialStatus] ?? result.officialStatus} />
           </div>
 
           <OfficialSourceCard>
-            <p className="font-semibold">{result.officialStatusRaw}</p>
-            {!result.response && (
-              <p className="mt-2 text-sm">
-                {result.deadline.isOverdue
-                  ? `${Math.abs(result.deadline.daysRemaining)} days past the 30-day reply deadline.`
-                  : `${result.deadline.daysElapsed} of 30 days elapsed — ${result.deadline.daysRemaining} days remaining before the reply deadline.`}
-              </p>
-            )}
+            <p className="font-semibold text-[color:var(--color-ink)]">{result.officialStatusRaw}</p>
+            {!result.response && <DeadlineBar deadline={result.deadline} />}
           </OfficialSourceCard>
 
           {result.deemedRefusal && (
             <AIRecommendationCard>
-              <p className="font-semibold text-slate-900">No reply within the statutory deadline</p>
+              <p className="font-semibold text-[color:var(--color-ink)]">No reply within the statutory deadline</p>
               <p className="mt-1">
-                Under Section 7(2) of the RTI Act, this counts as a deemed refusal. You're entitled to file a First
-                Appeal now, free of charge, citing the lack of response.
+                Under Section 7(2) of the RTI Act, this counts as a deemed refusal. You&apos;re entitled to file a
+                First Appeal now, free of charge, citing the lack of response.
               </p>
             </AIRecommendationCard>
           )}
@@ -178,12 +223,14 @@ export default function ViewStatusPage() {
           {result.response && (
             <>
               <OfficialSourceCard>
-                <p className="text-xs font-semibold text-slate-500">Official response</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[color:var(--color-ink-faint)]">
+                  Official response
+                </p>
                 <p className="mt-2">{result.response.rawText}</p>
               </OfficialSourceCard>
 
               <AIInterpretationCard>
-                <p className="font-semibold text-slate-900">Question by question</p>
+                <p className="font-semibold text-[color:var(--color-ink)]">Question by question</p>
                 <ul className="mt-2 list-disc space-y-2 pl-5">
                   {result.response.analysis.perQuestion.map((item) => (
                     <li key={item.questionId}>
@@ -195,7 +242,7 @@ export default function ViewStatusPage() {
               </AIInterpretationCard>
 
               <AIRecommendationCard>
-                <p className="font-semibold text-slate-900">What to do next</p>
+                <p className="font-semibold text-[color:var(--color-ink)]">What to do next</p>
                 <p className="mt-1">{result.response.nextAction.explanation}</p>
               </AIRecommendationCard>
             </>
