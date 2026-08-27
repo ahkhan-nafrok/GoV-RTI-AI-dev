@@ -7,22 +7,6 @@ import { getChannelByCategory } from "@/lib/grievance-channels/search";
 import { guidedCopy } from "@/lib/content/guided-copy";
 import type { JourneyState, JourneyAction } from "./types";
 
-/**
- * Renders for BOTH non-RTI verdicts, per the requestService fix:
- *
- * - not_rti_grievance: resolves and shows a real channel via
- *   getChannelByCategory (deterministic, no AI call — the model already
- *   picked the category id back in the suitability call).
- * - not_rti_other: no channel to resolve (this verdict isn't a
- *   grievance, it's "not an information-seeking request for a different
- *   reason" — e.g. asking for an opinion or something outside any
- *   government authority's remit). Shows the reasoning and points to
- *   contact-us instead of a fabricated channel.
- *
- * Either way, this is never a dead end — see the "narrower request"
- * escape hatch at the bottom, which sends the citizen back to intake
- * with their original text still in the field, not a blank form.
- */
 export function GrievanceRedirectStep({
   state,
   dispatch,
@@ -41,8 +25,8 @@ export function GrievanceRedirectStep({
   return (
     <section className="space-y-5">
       <div>
-        <h2 className="text-lg font-semibold text-slate-950">{guidedCopy.grievanceRedirect.heading}</h2>
-        <p className="mt-2 text-sm text-slate-600">{guidedCopy.grievanceRedirect.subheading}</p>
+        <h2 className="text-lg font-semibold text-[color:var(--color-ink)]">{guidedCopy.grievanceRedirect.heading}</h2>
+        <p className="mt-2 text-sm text-[color:var(--color-ink-soft)]">{guidedCopy.grievanceRedirect.subheading}</p>
       </div>
 
       <AIInterpretationCard>
@@ -51,7 +35,7 @@ export function GrievanceRedirectStep({
 
       {channel && (
         <OfficialSourceCard>
-          <p className="text-base font-semibold text-slate-950">{channel.label}</p>
+          <p className="text-base font-semibold text-[color:var(--color-ink)]">{channel.label}</p>
           <p className="mt-2">{channel.description}</p>
           <p className="mt-3">
             <span className="font-semibold">{guidedCopy.grievanceRedirect.whereToGoLabel}: </span>
@@ -62,7 +46,7 @@ export function GrievanceRedirectStep({
               href={channel.url}
               target="_blank"
               rel="noreferrer"
-              className="mt-3 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+              className="mt-3 inline-block rounded-full bg-[color:var(--color-navy)] px-4 py-2 text-sm font-semibold text-white hover:bg-[color:var(--color-navy-hover)]"
             >
               {guidedCopy.grievanceRedirect.visitLinkLabel}
             </a>
@@ -77,26 +61,26 @@ export function GrievanceRedirectStep({
           </p>
           <Link
             href="/contact-us"
-            className="mt-3 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+            className="mt-3 inline-block rounded-full bg-[color:var(--color-navy)] px-4 py-2 text-sm font-semibold text-white hover:bg-[color:var(--color-navy-hover)]"
           >
             Get help
           </Link>
         </OfficialSourceCard>
       )}
 
-      <section className="rounded-xl border border-dashed border-slate-300 bg-white p-5">
-        <h3 className="font-semibold text-slate-950">{guidedCopy.grievanceRedirect.narrowerOfferHeading}</h3>
-        <p className="mt-2 text-sm text-slate-600">{guidedCopy.grievanceRedirect.narrowerOfferBody}</p>
+      <section className="rounded-xl border border-dashed border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-5">
+        <h3 className="font-semibold text-[color:var(--color-ink)]">{guidedCopy.grievanceRedirect.narrowerOfferHeading}</h3>
+        <p className="mt-2 text-sm text-[color:var(--color-ink-soft)]">{guidedCopy.grievanceRedirect.narrowerOfferBody}</p>
         <button
           type="button"
           onClick={() => dispatch({ type: "GO_TO_STAGE", stage: "intake" })}
-          className="mt-3 rounded-lg border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800"
+          className="mt-3 rounded-full border border-[color:var(--color-navy)] px-4 py-2 text-sm font-semibold text-[color:var(--color-navy)] hover:bg-[color:var(--color-navy-soft)]"
         >
           {guidedCopy.grievanceRedirect.narrowerOfferCta}
         </button>
       </section>
 
-      <button type="button" onClick={onRestart} className="text-sm font-semibold text-slate-500 underline">
+      <button type="button" onClick={onRestart} className="text-sm font-semibold text-[color:var(--color-ink-faint)] underline">
         {guidedCopy.grievanceRedirect.returnHome}
       </button>
     </section>
