@@ -3,6 +3,7 @@
 import { useState, type Dispatch } from "react";
 import { ReassuranceBanner } from "./shared/ReassuranceBanner";
 import { StageError } from "./shared/StageError";
+import { LoadingButtonLabel } from "@/components/ui";
 import { guidedCopy } from "@/lib/content/guided-copy";
 import type { JourneyState, JourneyAction } from "./types";
 import type { SuitabilityResult } from "@/lib/validation/schema";
@@ -56,13 +57,13 @@ export function IntakeStep({
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section className="rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 shadow-sm">
       <ReassuranceBanner />
 
-      <label htmlFor="problem" className="text-lg font-semibold text-slate-950">
+      <label htmlFor="problem" className="text-lg font-semibold text-[color:var(--color-ink)]">
         {guidedCopy.intake.heading}
       </label>
-      <p className="mt-2 text-sm text-slate-600">{guidedCopy.intake.subheading}</p>
+      <p className="mt-2 text-sm text-[color:var(--color-ink-soft)]">{guidedCopy.intake.subheading}</p>
 
       <textarea
         id="problem"
@@ -71,9 +72,9 @@ export function IntakeStep({
         maxLength={2000}
         rows={6}
         placeholder={guidedCopy.intake.placeholder}
-        className="mt-4 w-full rounded-xl border border-slate-300 p-3 text-slate-900 outline-none ring-teal-600 focus:ring-2"
+        className="mt-4 w-full rounded-xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] p-3 text-[color:var(--color-ink)] outline-none focus-visible:border-[color:var(--color-navy)]"
       />
-      {validationMessage && <p className="mt-2 text-sm text-rose-700">{validationMessage}</p>}
+      {validationMessage && <p className="mt-2 text-sm text-[color:var(--color-error)]">{validationMessage}</p>}
 
       {state.stageError && (
         <div className="mt-4">
@@ -86,9 +87,9 @@ export function IntakeStep({
           type="button"
           onClick={begin}
           disabled={state.loading}
-          className="rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white disabled:opacity-60"
+          className="rounded-full bg-[color:var(--color-navy)] px-5 py-3 font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)] disabled:hover:bg-[color:var(--color-navy)]"
         >
-          {state.loading ? guidedCopy.intake.loadingLabel : guidedCopy.intake.ctaPrimary}
+          {state.loading ? <LoadingButtonLabel label={guidedCopy.intake.loadingLabel} /> : guidedCopy.intake.ctaPrimary}
         </button>
       </div>
     </section>
