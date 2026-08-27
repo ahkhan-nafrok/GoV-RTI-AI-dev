@@ -106,7 +106,7 @@ export function GuidedJourney() {
   }
 
   return (
-    <div className="mt-8 max-w-4xl">
+    <div className="mt-8 max-w-4xl rounded-[1.75rem] border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] p-5 sm:p-8">
       <JourneyProgress stage={state.stage} />
 
       {state.stage === "intake" && <IntakeStep state={state} dispatch={dispatch} />}
