@@ -1,4 +1,7 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { useRouter } from "next/navigation";
 
 const NAV_LINKS = [
   { label: "Home", href: "/" },
@@ -24,6 +27,41 @@ function ChakraMark({ className }: { className?: string }) {
         return <line key={i} x1="20" y1="20" x2={x2} y2={y2} stroke="currentColor" strokeWidth="1.1" />;
       })}
     </svg>
+  );
+}
+
+/**
+ * Judge-only shortcut. Skips the RTI Request Registration No. + email +
+ * captcha gate (app/(official)/submit-first-appeal/page.tsx) and drops
+ * straight into the appeal form — what a judge evaluating the demo
+ * actually wants to see, not a fake captcha to solve first.
+ *
+ * Sets the same sessionStorage key the real gate form sets on submit
+ * ("rti-appeal-gate"), with placeholder values, so
+ * submit-first-appeal/form/page.tsx's existing guard (redirects back to
+ * the gate if this key is missing) is satisfied exactly the way it
+ * already expects. No changes needed to the gate or form pages.
+ */
+function JudgeSkipButton() {
+  const router = useRouter();
+
+  function skip() {
+    sessionStorage.setItem(
+      "rti-appeal-gate",
+      JSON.stringify({ regNo: "DOPTR/E/2026/00123", email: "judge@example.com" })
+    );
+    router.push("/submit-first-appeal/form");
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={skip}
+      title="Skip the registration/email/captcha gate and go straight to the appeal form"
+      className="rounded-full border border-[color:var(--color-saffron)] bg-[color:var(--color-saffron-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[color:var(--color-saffron)] transition-colors hover:bg-[color:var(--color-saffron)] hover:text-white"
+    >
+      Judges: Skip to form →
+    </button>
   );
 }
 
@@ -76,20 +114,22 @@ export function OfficialSiteShell({ children }: { children: ReactNode }) {
       </header>
 
       <nav className="border-b border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] px-4 py-2 sm:px-8">
-        <div className="mx-auto flex max-w-5xl flex-wrap gap-x-5 gap-y-1.5 text-sm font-medium">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-start gap-x-5 gap-y-1.5 text-sm font-medium">
           {NAV_LINKS.map((l) => (
-            <a
-              key={l.label}
-              href={l.href}
-              className={
-                l.active
-                  ? "relative py-1 font-semibold text-[color:var(--color-navy)]"
-                  : "py-1 text-[color:var(--color-ink-soft)] transition-colors hover:text-[color:var(--color-navy)]"
-              }
-            >
-              {l.label}
-              {l.active && <span className="tricolor-rule absolute -bottom-1 left-0 w-full" />}
-            </a>
+            <span key={l.label} className={l.label === "Login" ? "flex flex-col items-start gap-1" : undefined}>
+              <a
+                href={l.href}
+                className={
+                  l.active
+                    ? "relative py-1 font-semibold text-[color:var(--color-navy)]"
+                    : "py-1 text-[color:var(--color-ink-soft)] transition-colors hover:text-[color:var(--color-navy)]"
+                }
+              >
+                {l.label}
+                {l.active && <span className="tricolor-rule absolute -bottom-1 left-0 w-full" />}
+              </a>
+              {l.label === "Login" && <JudgeSkipButton />}
+            </span>
           ))}
         </div>
       </nav>
