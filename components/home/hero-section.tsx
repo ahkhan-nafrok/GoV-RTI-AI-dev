@@ -1,5 +1,7 @@
 import Image from "next/image";
 import { IconShield } from "./icons";
+import { GuidedCtaButton } from "@/components/home/guided-cta-button";
+import { ExpressCtaButton } from "@/components/home/express-cta-button";
 
 function ChakraGlow(props: { className?: string }) {
   return (
@@ -45,6 +47,11 @@ export function HeroSection({ children }: { children: React.ReactNode }) {
             <IconShield className="size-5 text-[color:var(--color-ashoka)]" />
             Guidance in simple language. Built for every Indian citizen.
           </p>
+
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <GuidedCtaButton />
+            <ExpressCtaButton />
+          </div>
         </div>
 
         {/* Desktop: full illustration in its own column */}
