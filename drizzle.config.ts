@@ -1,10 +1,13 @@
-import type { Config } from "drizzle-kit";
+import { config } from "dotenv";
+config({ path: ".env.local" });
 
+import type { Config } from "drizzle-kit";
 export default {
   schema: "./lib/db/schema.ts",
   out: "./drizzle",
-  dialect: "sqlite",
+  dialect: "turso",
   dbCredentials: {
-    url: (process.env.DATABASE_URL ?? "file:./local.db").replace(/^file:/, ""),
+    url: process.env.DATABASE_URL ?? "file:./local.db",
+    authToken: process.env.DATABASE_AUTH_TOKEN,
   },
 } satisfies Config;

@@ -22,8 +22,15 @@
  * only View Status's single-case lookup route computes them live
  * (case-status route uses live calls deliberately, since it's a
  * one-at-a-time page, not a 10-row list).
+ *
+ * TABLE BOOTSTRAP: creates tables directly via CREATE TABLE IF NOT
+ * EXISTS before seeding. This makes the script self-sufficient against
+ * a fresh/empty Turso database — no dependency on `drizzle-kit push`
+ * having been run first, and no risk of push/seed silently targeting
+ * different databases.
  */
-import "dotenv/config";
+import { config } from "dotenv";
+config({ path: ".env.local" });
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { journeys, submissions, statusEvents, officialResponses } from "@/lib/db/schema";
@@ -216,7 +223,77 @@ const SCENARIOS: Scenario[] = [
   },
 ];
 
+async function ensureTables() {
+  await db.run(`CREATE TABLE IF NOT EXISTS journeys (
+    id TEXT PRIMARY KEY,
+    raw_problem TEXT NOT NULL,
+    suitability_json TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`);
+
+  await db.run(`CREATE TABLE IF NOT EXISTS authority_matches (
+    id TEXT PRIMARY KEY,
+    journey_id TEXT REFERENCES journeys(id),
+    match_result_json TEXT NOT NULL,
+    selected_authority_id TEXT,
+    created_at INTEGER NOT NULL
+  )`);
+
+  await db.run(`CREATE TABLE IF NOT EXISTS generated_requests (
+    id TEXT PRIMARY KEY,
+    journey_id TEXT REFERENCES journeys(id),
+    request_json TEXT NOT NULL,
+    validation_json TEXT,
+    created_at INTEGER NOT NULL
+  )`);
+
+  await db.run(`CREATE TABLE IF NOT EXISTS submissions (
+    id TEXT PRIMARY KEY,
+    journey_id TEXT REFERENCES journeys(id),
+    authority_id TEXT NOT NULL,
+    questions_json TEXT NOT NULL,
+    registration_number TEXT NOT NULL,
+    simulated INTEGER NOT NULL DEFAULT 1,
+    submitted_at INTEGER NOT NULL
+  )`);
+
+  await db.run(`CREATE TABLE IF NOT EXISTS status_events (
+    id TEXT PRIMARY KEY,
+    submission_id TEXT NOT NULL REFERENCES submissions(id),
+    official_status TEXT NOT NULL,
+    official_status_raw TEXT NOT NULL,
+    interpretation_json TEXT,
+    occurred_at INTEGER NOT NULL
+  )`);
+
+  await db.run(`CREATE TABLE IF NOT EXISTS official_responses (
+    id TEXT PRIMARY KEY,
+    submission_id TEXT NOT NULL REFERENCES submissions(id),
+    raw_text TEXT NOT NULL,
+    analysis_json TEXT,
+    next_action_json TEXT,
+    received_at INTEGER NOT NULL
+  )`);
+
+  await db.run(`CREATE TABLE IF NOT EXISTS express_journeys (
+    id TEXT PRIMARY KEY,
+    authority_id TEXT NOT NULL,
+    questions_json TEXT NOT NULL,
+    stage TEXT NOT NULL DEFAULT 'draft',
+    authority_fit_json TEXT,
+    overridden INTEGER NOT NULL DEFAULT 0,
+    registration_number TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    submitted_at INTEGER
+  )`);
+}
+
 async function main() {
+  await ensureTables();
+  console.log("Tables ensured.\n");
+
   for (const s of SCENARIOS) {
     const journeyId = `demo-journey-${s.id}`;
     const submissionId = `demo-submission-${s.id}`;
