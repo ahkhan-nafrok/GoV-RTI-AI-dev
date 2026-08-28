@@ -53,8 +53,8 @@ export function SiteHeader() {
         <Link href="/" className="flex items-center gap-2.5 font-semibold text-[color:var(--color-ink)]">
           <ChakraMark className="size-8 text-[color:var(--color-navy)]" />
           <span>
-            RTI Guidance{" "}
-            <span className="font-normal text-[color:var(--color-ink-faint)]">Central Government</span>
+            RTI Sathi{" "}
+     
           </span>
         </Link>
 
