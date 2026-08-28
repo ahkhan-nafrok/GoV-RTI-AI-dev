@@ -12,6 +12,29 @@ type SuitabilityResponse =
   | { journeyId: string; suitability: SuitabilityResult; rtiApplicable: true }
   | { journeyId: string; suitability: SuitabilityResult; rtiApplicable: false };
 
+// Demo-only, purely client-side — no DB, no cache, no server call until
+// "Continue" is pressed. Chosen to span different suitability verdicts
+// so a click-through demo actually shows the branching logic, not just
+// three variations of the same happy path.
+const DEMO_PROMPTS: { label: string; text: string }[] = [
+  {
+    label: "Passport delay (RTI-appropriate)",
+    text: "I applied for my passport 45 days ago and want to know why it hasn't been issued.",
+  },
+  {
+    label: "PF withdrawal stuck (RTI-appropriate)",
+    text: "My PF withdrawal claim has not been processed and I want to know why.",
+  },
+  {
+    label: "Service complaint (grievance, not RTI)",
+    text: "My train was delayed by 6 hours and no one gave any refund or explanation. I want this fixed.",
+  },
+  {
+    label: "Vague ask (uncertain verdict)",
+    text: "Something is wrong with how a government office handled my case and I want answers.",
+  },
+];
+
 export function IntakeStep({
   state,
   dispatch,
@@ -75,6 +98,27 @@ export function IntakeStep({
         className="mt-4 w-full rounded-xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] p-3 text-[color:var(--color-ink)] outline-none focus-visible:border-[color:var(--color-navy)]"
       />
       {validationMessage && <p className="mt-2 text-sm text-[color:var(--color-error)]">{validationMessage}</p>}
+
+      <div className="mt-3">
+        <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--color-ink-soft)]">
+          Try an example
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {DEMO_PROMPTS.map((demo) => (
+            <button
+              key={demo.label}
+              type="button"
+              onClick={() => {
+                setLocalValue(demo.text);
+                setValidationMessage("");
+              }}
+              className="rounded-full border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] px-3 py-1.5 text-xs font-medium text-[color:var(--color-ink-soft)] transition-colors hover:border-[color:var(--color-navy)] hover:text-[color:var(--color-navy)]"
+            >
+              {demo.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {state.stageError && (
         <div className="mt-4">
