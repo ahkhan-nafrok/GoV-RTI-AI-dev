@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
 
 const primaryLinks = [
   ["Home", "/"],
@@ -26,8 +26,8 @@ function ChakraMark({ className }: { className?: string }) {
       <circle cx="20" cy="20" r="2.2" fill="currentColor" />
       {Array.from({ length: 12 }).map((_, i) => {
         const angle = (i * 30 * Math.PI) / 180;
-        const x2 = 20 + 16 * Math.sin(angle);
-        const y2 = 20 - 16 * Math.cos(angle);
+        const x2 = Number((20 + 16 * Math.sin(angle)).toFixed(4));
+        const y2 = Number((20 - 16 * Math.cos(angle)).toFixed(4));
         return (
           <line
             key={i}
@@ -44,6 +44,80 @@ function ChakraMark({ className }: { className?: string }) {
   );
 }
 
+/**
+ * httpOnly session cookie can't be read client-side, so login state is
+ * fetched from GET /api/auth/me on mount. Logout POSTs to the existing
+ * /api/auth/logout route (already used by lib/auth/session.ts's
+ * clearSession()), then refreshes so any server-rendered auth state
+ * (file-rti, etc.) picks up the change immediately.
+ */
+function AuthControl() {
+  const router = useRouter();
+  const [status, setStatus] = useState<"loading" | "loggedOut" | "loggedIn">("loading");
+  const [name, setName] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((data: { loggedIn: boolean; name?: string }) => {
+        if (cancelled) return;
+        if (data.loggedIn) {
+          setStatus("loggedIn");
+          setName(data.name ?? null);
+        } else {
+          setStatus("loggedOut");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("loggedOut");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function logout() {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      setStatus("loggedOut");
+      setName(null);
+      setLoggingOut(false);
+      router.refresh();
+    }
+  }
+
+  if (status === "loading") return null;
+
+  if (status === "loggedIn") {
+    return (
+      <div className="flex items-center gap-2 text-xs font-medium text-[color:var(--color-ink-soft)]">
+        {name && <span className="hidden sm:inline">Signed in as {name}</span>}
+        <button
+          type="button"
+          onClick={logout}
+          disabled={loggingOut}
+          className="rounded-full border border-[color:var(--color-border-warm)] px-3 py-1.5 font-semibold text-[color:var(--color-ink-soft)] transition-colors hover:border-[color:var(--color-navy)] hover:text-[color:var(--color-navy)] disabled:opacity-60"
+        >
+          {loggingOut ? "Logging out…" : "Log out"}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <Link
+      href="/login"
+      className="rounded-full border border-[color:var(--color-border-warm)] px-3 py-1.5 text-xs font-semibold text-[color:var(--color-ink-soft)] transition-colors hover:border-[color:var(--color-navy)] hover:text-[color:var(--color-navy)]"
+    >
+      Login
+    </Link>
+  );
+}
+
 export function SiteHeader() {
   const pathname = usePathname();
 
@@ -52,10 +126,7 @@ export function SiteHeader() {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-4 sm:px-8">
         <Link href="/" className="flex items-center gap-2.5 font-semibold text-[color:var(--color-ink)]">
           <ChakraMark className="size-8 text-[color:var(--color-navy)]" />
-          <span>
-            RTI - Jaano{" "}
-     
-          </span>
+          <span>RTI - Jaano</span>
         </Link>
 
         <nav
@@ -81,12 +152,15 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <Link
-          href="/express"
-          className="rounded-full border border-[color:var(--color-navy)] px-3 py-1.5 text-xs font-semibold text-[color:var(--color-navy)] transition-colors hover:bg-[color:var(--color-navy-soft)]"
-        >
-          Express <span className="ml-1 text-[10px] text-[color:var(--color-saffron)]">BETA</span>
-        </Link>
+        <div className="flex items-center gap-3">
+          <AuthControl />
+          <Link
+            href="/express"
+            className="rounded-full border border-[color:var(--color-navy)] px-3 py-1.5 text-xs font-semibold text-[color:var(--color-navy)] transition-colors hover:bg-[color:var(--color-navy-soft)]"
+          >
+            Express <span className="ml-1 text-[10px] text-[color:var(--color-saffron)]">BETA</span>
+          </Link>
+        </div>
       </div>
     </header>
   );
