@@ -82,7 +82,12 @@ export function AuthorityStep({ state, dispatch }: { state: JourneyState; dispat
   }
 
   function confirmManualSelection(authority: Authority) {
-    void persistAndConfirm({ authorityId: authority.id, confidence: "low", reason: "You chose this office yourself from the directory." });
+    void persistAndConfirm({
+      authorityId: authority.id,
+      confidence: "low",
+      reason: "You chose this office yourself from the directory.",
+      source: "ai_recommendation",
+    });
   }
 
   if (state.loading) {
