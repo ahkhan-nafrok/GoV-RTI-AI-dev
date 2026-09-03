@@ -11,9 +11,14 @@ function generateRegNo() {
   return `DOPTR/A/${year}/${seq}`;
 }
 
+/**
+ * Gate shape is { regNo, submissionId? } — no email. Login already
+ * establishes identity, so there was nothing for an email field to
+ * verify. See page.tsx and appeal-gate-client.tsx.
+ */
 export default function AppealConfirmation() {
   const router = useRouter();
-  const [gate, setGate] = useState<{ regNo: string; email: string } | null>(null);
+  const [gate, setGate] = useState<{ regNo: string; submissionId?: string } | null>(null);
   const [appealRegNo, setAppealRegNo] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,19 +58,29 @@ export default function AppealConfirmation() {
         </div>
 
         <p className="mx-auto mt-5 max-w-md text-xs leading-5 text-[color:var(--color-ink-faint)]">
-          A confirmation has been sent to {gate.email}. Please quote this number for all future correspondence and
-          status tracking. (Demo: no email is actually sent.)
+          This is a demo record — nothing has actually been submitted to the Government of India. Please quote
+          this number for all future correspondence and status tracking.
+        </p>
+      </div>
+
+      <div className="mx-auto mt-6 max-w-md rounded-xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] px-5 py-4 text-left text-sm leading-6 text-[color:var(--color-ink-soft)]">
+        <p className="font-semibold text-[color:var(--color-ink)]">What happens next</p>
+        <p className="mt-1.5">
+          A First Appeal is reviewed by the First Appellate Authority (FAA) at the same office, typically within
+          30–45 days. If you&apos;re still not satisfied after that, the next step is a Second Appeal to the
+          Central Information Commission (CIC) — this application doesn&apos;t handle that step, but it&apos;s
+          worth knowing it exists.
         </p>
       </div>
 
       <div className="mt-6 flex justify-center gap-3">
-        <a
+        
           href="/view-status"
           className="rounded-full border border-[color:var(--color-border-warm)] px-6 py-3 text-sm font-semibold text-[color:var(--color-navy)] no-underline transition-colors hover:border-[color:var(--color-navy)] hover:bg-[color:var(--color-navy-soft)]"
         >
           Track Status
         </a>
-        <a
+        
           href="/"
           className="rounded-full bg-[color:var(--color-navy)] px-6 py-3 text-sm font-semibold text-white no-underline transition-colors hover:bg-[color:var(--color-navy-hover)]"
         >
