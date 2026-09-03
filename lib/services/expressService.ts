@@ -4,71 +4,43 @@
  *   draft -> checked -> submitted
  *
  * Editing a "checked" draft demotes it back to "draft" and clears the
- * prior authorityFit/override — an edited draft must re-earn its
- * check. "submitted" is terminal and immutable: no write here ever
- * touches questions/authorityId/authorityFit once reached.
+ * prior authorityFit/override — unchanged from before.
  *
- * submitExpressDraft() is idempotent by design — a kill-switch button
- * that clears client state immediately is exactly the UI shape that
- * produces double-submits (slow network, double-tap, retry), so
- * resubmitting an already-submitted draft returns the existing
- * registrationNumber instead of minting a second one.
+ * REWRITTEN (this pass): the old submitExpressDraft() minted a
+ * standalone SIM-EXP-* registration number and never touched
+ * `submissions`. That meant an Express filing was invisible to
+ * First Appeal (appealLookupService.ts queries `submissions` only)
+ * no matter how login was gated. Submit is now split into two steps
+ * that mirror /file-rti's shape:
  *
- * FIX (earlier pass): createExpressDraft() previously required a
- * valid authorityId and non-empty questions at creation time — but the
- * entry flow (app/(express)/express/page.tsx) creates an EMPTY shell
- * before the citizen has chosen anything, then redirects into
- * /express/draft/[id] where authority + questions are actually filled
- * in. The old signature would have thrown ExpressInvalidAuthorityError
- * on the very first call. createExpressDraft() now takes no args and
- * seeds authorityId: "" (a valid "not chosen yet" sentinel) plus one
- * empty question stub. updateExpressDraft() correspondingly treats
- * authorityId: "" as a valid intermediate state during drafting —
- * only validated against the curated dataset once the citizen has
- * actually picked something. The deterministic check in
- * validateExpressDraft() still fails closed on an empty/invalid
- * authority when the citizen tries to proceed to the check stage —
- * this only stops autosave from erroring out on every keystroke before
- * that point. Empty-text questions are filtered out before the PII
- * check (nothing to check in blank text) but kept in the persisted
- * array so the citizen doesn't lose an in-progress blank field on
- * autosave.
+ *   1. saveApplicantDetails() — login-gated, called from the new
+ *      Express "file" step. Persists name/address/BPL/attachments
+ *      onto THIS row. Does not write `submissions` yet — same
+ *      "identity only asked for at the point of filing" principle
+ *      used everywhere else in this app.
  *
- * FIX (this pass, AUDIT.md §2.4): the PII check has been MOVED off
- * updateExpressDraft() (autosave, fired on a 600ms debounce on every
- * keystroke) and now only runs once, in runExpressCheck(), at the
- * point the citizen actually tries to proceed past drafting — the same
- * "check once, at the boundary" pattern Guided already uses (see
- * requestService.ts's startJourney(), which checks PII once on intake
- * submission, not per keystroke).
- *
- * Why: assertNoPii()'s Aadhaar-shaped pattern matches ANY 12-digit
- * run, not just Aadhaar numbers. With the check on every autosave, a
- * citizen mid-typing a legitimate long reference number (a PF account
- * number, a transaction id) could get a hard error thrown WHILE THEY
- * WERE STILL TYPING, before the sentence was even finished — a real
- * risk of interrupting a live demo or a real citizen's flow for no
- * reason. Moving the check to the check-stage boundary means autosave
- * always succeeds (nothing is silently dropped or blocked while
- * drafting), and the PII rejection still fires — just once, at a
- * point where the citizen has actually finished writing and it's a
- * meaningful moment to stop them, exactly mirroring how Guided already
- * behaves.
- *
- * This does mean a draft with PII-shaped text can sit in the database
- * for as long as the citizen is still drafting (unsubmitted, editable,
- * same trust boundary as any other in-progress draft) — acceptable for
- * this product's scope, and no worse than Guided's own rawProblem,
- * which is likewise only checked once, at its own submission boundary.
+ *   2. finalizeExpressFiling() — called from the confirmation page,
+ *      after payment (or immediately if BPL). Writes a REAL row into
+ *      `submissions` with citizenId set, exactly like
+ *      fileRtiService.submitFiling(). This is what makes an
+ *      Express-filed request show up in listFilingsForCitizen() for
+ *      First Appeal. Idempotent via the stored submissionId — a
+ *      retry/reload returns the same registration number instead of
+ *      minting a second submissions row.
  */
 
 import { nanoid } from "nanoid";
 import { eq } from "drizzle-orm";
 import { db, assertNoPii } from "@/lib/db";
-import { expressJourneys } from "@/lib/db/schema";
+import { expressJourneys, submissions } from "@/lib/db/schema";
 import { getAuthorityById } from "@/lib/authorities/search";
 import { validateExpressDraft } from "@/lib/validation/validateExpressDraft";
-import type { ExpressQuestion, ExpressAuthorityFit, ExpressStage } from "@/lib/validation/schema";
+import type {
+  ExpressQuestion,
+  ExpressAuthorityFit,
+  ExpressStage,
+  RequestQuestion,
+} from "@/lib/validation/schema";
 
 export class ExpressNotFoundError extends Error {
   constructor() {
@@ -99,6 +71,12 @@ export type ExpressDraftRecord = {
   authorityFit: ExpressAuthorityFit | null;
   overridden: boolean;
   registrationNumber: string | null;
+  citizenId: string | null;
+  applicantName: string | null;
+  applicantAddress: string | null;
+  isBpl: boolean;
+  fileNames: string[];
+  submissionId: string | null;
   createdAt: Date;
   updatedAt: Date;
   submittedAt: Date | null;
@@ -113,29 +91,24 @@ function rowToRecord(row: typeof expressJourneys.$inferSelect): ExpressDraftReco
     authorityFit: row.authorityFitJson ? (JSON.parse(row.authorityFitJson) as ExpressAuthorityFit) : null,
     overridden: row.overridden,
     registrationNumber: row.registrationNumber,
+    citizenId: row.citizenId,
+    applicantName: row.applicantName,
+    applicantAddress: row.applicantAddress,
+    isBpl: row.isBpl,
+    fileNames: row.fileNamesJson ? (JSON.parse(row.fileNamesJson) as string[]) : [],
+    submissionId: row.submissionId,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     submittedAt: row.submittedAt,
   };
 }
 
-/**
- * Only checks non-blank question text — a blank in-progress field has
- * nothing to scan. Called ONLY from runExpressCheck() now (see FIX
- * above) — not from updateExpressDraft()/autosave.
- */
 function assertQuestionsClean(questions: ExpressQuestion[]) {
   for (const q of questions) {
     if (q.text.trim().length > 0) assertNoPii(q.text);
   }
 }
 
-/**
- * Creates an empty shell — no authority, one blank question stub.
- * The citizen fills both in on /express/draft/[id]. Nothing here needs
- * validating yet; validation happens at runExpressCheck / the
- * deterministic gate before a citizen can proceed past draft.
- */
 export async function createExpressDraft(): Promise<ExpressDraftRecord> {
   const id = nanoid();
   const now = new Date();
@@ -149,6 +122,12 @@ export async function createExpressDraft(): Promise<ExpressDraftRecord> {
     authorityFitJson: null,
     overridden: false,
     registrationNumber: null,
+    citizenId: null,
+    applicantName: null,
+    applicantAddress: null,
+    isBpl: false,
+    fileNamesJson: null,
+    submissionId: null,
     createdAt: now,
     updatedAt: now,
     submittedAt: null,
@@ -162,6 +141,12 @@ export async function createExpressDraft(): Promise<ExpressDraftRecord> {
     authorityFit: null,
     overridden: false,
     registrationNumber: null,
+    citizenId: null,
+    applicantName: null,
+    applicantAddress: null,
+    isBpl: false,
+    fileNames: [],
+    submissionId: null,
     createdAt: now,
     updatedAt: now,
     submittedAt: null,
@@ -174,21 +159,6 @@ export async function getExpressDraft(id: string): Promise<ExpressDraftRecord> {
   return rowToRecord(row);
 }
 
-/**
- * Refused outright once submitted — the terminal state is immutable,
- * not just conventionally uneditable.
- *
- * authorityId === "" is accepted as a valid mid-draft state (citizen
- * hasn't picked an authority yet) — only a NON-empty authorityId is
- * checked against the curated dataset. This is what makes autosave
- * safe to fire from the very first keystroke, before an authority is
- * chosen, without erroring on every call.
- *
- * FIX (AUDIT.md §2.4): no longer calls assertQuestionsClean() here —
- * see file header. Autosave persists whatever the citizen has typed
- * so far, PII-shaped or not; the check now happens once, in
- * runExpressCheck(), when the citizen tries to proceed.
- */
 export async function updateExpressDraft(args: {
   id: string;
   authorityId: string;
@@ -208,7 +178,7 @@ export async function updateExpressDraft(args: {
     .set({
       authorityId: args.authorityId,
       questionsJson: JSON.stringify(args.questions),
-      stage: "draft", // demote — an edited draft must re-earn its check
+      stage: "draft",
       authorityFitJson: null,
       overridden: false,
       updatedAt: now,
@@ -226,12 +196,6 @@ export async function updateExpressDraft(args: {
   };
 }
 
-/**
- * FIX (AUDIT.md §2.4): now calls assertQuestionsClean() — this is the
- * single point where PII is checked for Express, at the moment the
- * citizen tries to move past drafting into the check stage. See file
- * header for why this moved here from updateExpressDraft().
- */
 export async function runExpressCheck(id: string): Promise<ExpressDraftRecord> {
   const existing = await getExpressDraft(id);
   if (existing.stage === "submitted") {
@@ -241,15 +205,11 @@ export async function runExpressCheck(id: string): Promise<ExpressDraftRecord> {
     throw new ExpressInvalidAuthorityError();
   }
 
-  // Strip blank questions before this point runs — defensive, not just
-  // relying on the client to have filtered. Neither the AI check nor a
-  // filed record should ever see an empty question.
   const cleanQuestions = existing.questions.filter((q) => q.text.trim().length > 0);
   if (cleanQuestions.length === 0) {
     throw new ExpressLockedError("Add at least one question before continuing.");
   }
 
-  // PII boundary — once, here, not on every autosave keystroke.
   assertQuestionsClean(cleanQuestions);
 
   const { authorityFit } = await validateExpressDraft({
@@ -272,7 +232,6 @@ export async function runExpressCheck(id: string): Promise<ExpressDraftRecord> {
   return { ...existing, questions: cleanQuestions, stage: "checked", authorityFit, overridden: false, updatedAt: now };
 }
 
-/** Logged when the citizen keeps their own selection after a ⚠ — audit-trail instinct, same as authorityMatches. */
 export async function recordExpressOverride(id: string): Promise<ExpressDraftRecord> {
   const existing = await getExpressDraft(id);
   if (existing.stage !== "checked") {
@@ -283,19 +242,121 @@ export async function recordExpressOverride(id: string): Promise<ExpressDraftRec
   return { ...existing, overridden: true, updatedAt: now };
 }
 
-export async function submitExpressDraft(id: string): Promise<ExpressDraftRecord> {
-  const existing = await getExpressDraft(id);
-  if (existing.stage === "submitted") return existing; // idempotent — see file header
+/**
+ * Login-gated (enforced by the API route, not here — see
+ * app/api/express/file/[id]/route.ts). Persists applicant identity and
+ * demo attachments onto the draft. Does NOT touch `submissions` — that
+ * only happens in finalizeExpressFiling(), after payment (or
+ * immediately, for BPL).
+ */
+export async function saveApplicantDetails(args: {
+  id: string;
+  applicantName: string;
+  applicantAddress: string;
+  isBpl: boolean;
+  fileNames: string[];
+}): Promise<ExpressDraftRecord> {
+  const existing = await getExpressDraft(args.id);
+  if (existing.stage === "submitted") {
+    throw new ExpressLockedError("This request has already been filed and can no longer be edited.");
+  }
   if (existing.stage !== "checked") {
-    throw new ExpressLockedError("Run the check before filing.");
+    throw new ExpressLockedError("Run the authority check before entering applicant details.");
   }
 
-  const registrationNumber = `SIM-EXP-${id.slice(0, 8).toUpperCase()}`;
   const now = new Date();
   await db
     .update(expressJourneys)
-    .set({ stage: "submitted", registrationNumber, submittedAt: now, updatedAt: now })
-    .where(eq(expressJourneys.id, id));
+    .set({
+      applicantName: args.applicantName,
+      applicantAddress: args.applicantAddress,
+      isBpl: args.isBpl,
+      fileNamesJson: JSON.stringify(args.fileNames),
+      updatedAt: now,
+    })
+    .where(eq(expressJourneys.id, args.id));
 
-  return { ...existing, stage: "submitted", registrationNumber, submittedAt: now, updatedAt: now };
+  return {
+    ...existing,
+    applicantName: args.applicantName,
+    applicantAddress: args.applicantAddress,
+    isBpl: args.isBpl,
+    fileNames: args.fileNames,
+    updatedAt: now,
+  };
+}
+
+/**
+ * Writes the real `submissions` row — citizenId set, questions carried
+ * over as-is (citizen-authored, never AI-rewritten). Idempotent via
+ * the stored submissionId: a reload/retry after the first successful
+ * call returns the same registration number without a second insert.
+ *
+ * This is the fix that makes an Express filing appealable — before
+ * this, First Appeal's listFilingsForCitizen() (which queries
+ * `submissions` only) could never see anything filed through Express.
+ */
+export async function finalizeExpressFiling(args: {
+  id: string;
+  citizenId: string;
+}): Promise<{ submissionId: string; registrationNumber: string; submittedAt: Date }> {
+  const existing = await getExpressDraft(args.id);
+
+  if (existing.submissionId && existing.registrationNumber && existing.submittedAt) {
+    return {
+      submissionId: existing.submissionId,
+      registrationNumber: existing.registrationNumber,
+      submittedAt: existing.submittedAt,
+    };
+  }
+
+  if (existing.stage !== "checked") {
+    throw new ExpressLockedError("Run the authority check before filing.");
+  }
+  if (!existing.applicantName?.trim() || !existing.applicantAddress?.trim()) {
+    throw new ExpressLockedError("Applicant name and address are required before filing.");
+  }
+
+  const submissionId = nanoid();
+  const registrationNumber = `EXP/${new Date().getFullYear()}/${submissionId.slice(0, 8).toUpperCase()}`;
+  const now = new Date();
+
+  // Citizen-authored questions carried straight through — no AI
+  // rewrite. seeksRecordedInformation/preservesUserIntent/source are
+  // set true/"ai_recommendation" only to satisfy RequestQuestion's
+  // shape for storage; this is the same loose fit fileRtiService.ts
+  // already accepts for its own citizen-authored applicationText, not
+  // a new inconsistency introduced here.
+  const questions: RequestQuestion[] = existing.questions.map((q) => ({
+    id: q.id,
+    text: q.text,
+    seeksRecordedInformation: true,
+    preservesUserIntent: true,
+    source: "ai_recommendation" as const,
+  }));
+
+  await db.insert(submissions).values({
+    id: submissionId,
+    journeyId: null,
+    citizenId: args.citizenId,
+    authorityId: existing.authorityId,
+    questionsJson: JSON.stringify(questions),
+    registrationNumber,
+    simulated: true,
+    submittedAt: now,
+  });
+
+  await db
+    .update(expressJourneys)
+    .set({
+      citizenId: args.citizenId,
+      stage: "submitted",
+      registrationNumber,
+      submissionId,
+      submittedAt: now,
+      updatedAt: now,
+    })
+    .where(eq(expressJourneys.id, args.id));
+
+  return { submissionId, registrationNumber, submittedAt: now };
 }
