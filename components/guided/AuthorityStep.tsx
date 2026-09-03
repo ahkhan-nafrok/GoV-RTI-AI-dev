@@ -8,7 +8,7 @@ import { AuthorityBrowser } from "./shared/AuthorityBrowser";
 import { getAuthorityById } from "@/lib/authorities/search";
 import type { JourneyState, JourneyAction } from "./types";
 import type { AuthorityCandidate, Authority } from "@/lib/validation/schema";
-
+import type { SVGProps, JSX } from "react";
 type AuthorityResponse =
   | { matchId: string; candidates: AuthorityCandidate[]; noConfidentMatch: boolean }
   | { error: string };
