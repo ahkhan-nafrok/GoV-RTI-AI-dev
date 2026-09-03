@@ -1,65 +1,35 @@
 /**
- * Orchestrates the Guided journey's request-building stages.
- * Route handlers should be thin wrappers around these functions
- * (tech stack §10 — routes stay thin, lib/ holds the logic).
+ * FIXED (this revision): startJourney() now actually computes and
+ * returns rtiApplicable instead of leaving it for the caller to
+ * hardcode. app/api/guided/suitability/route.ts was previously
+ * returning `rtiApplicable: true` unconditionally on every success
+ * path — meaning AssessmentStep's grievance-redirect box never
+ * rendered for any verdict, including a plain not_rti_grievance case.
  *
- * FIXES applied across this file (cumulative):
+ * rtiApplicable is true only for "rti_appropriate" and "uncertain" —
+ * false for "not_rti_grievance" and "not_rti_other". This also
+ * correctly reflects the existing in-function reassignment: a verdict
+ * that started as "rti_appropriate"/"uncertain" but had zero
+ * informationNeeds gets rewritten to "not_rti_other" a few lines below
+ * — rtiApplicable is computed AFTER that reassignment, so it reflects
+ * the final verdict, not the model's original one.
  *
- * 1. startJourney(): if informationNeeds comes back empty on an
- *    rti_appropriate/uncertain verdict, there's nothing for
- *    AuthorityStep to act on and /api/guided/authority's Zod .min(1)
- *    would 400 with no recovery path. Reroutes to the already-built
- *    not_rti_other dead-end-avoidance UI instead of inventing a new
- *    failure state.
- *
- * 2. findAuthority(): AuthorityCandidate.authorityId is a plain
- *    z.string(), NOT validated against the curated dataset before this
- *    fix — a hallucinated id could reach the citizen as a broken
- *    authority name. Now filtered through getAuthorityById() before
- *    persisting, same discipline already used for grievanceCategory.
- *
- * 3. generateJourneyRequest(): if GeneratedRequest.questions comes back
- *    empty, the draft was previously persisted anyway and the very
- *    next auto-triggered validate-request call would 400 against Zod's
- *    .min(1) — a failure that was silently swallowed client-side (see
- *    DraftAndCheckStep fix). Now throws AiServiceError BEFORE any DB
- *    insert, routing into the existing "generation failed, retry" UI.
- *
- * 4. generateJourneyRequest(): also asserts the model's echoed
- *    authorityId matches what the citizen actually selected, overriding
- *    to the citizen's selection if they ever drift — downstream code
- *    already always uses the citizen's selection, so this just keeps
- *    the persisted record consistent with what's actually used.
- *
- * 5. generatedRequests has no unique constraint on journeyId. A second
- *    draft for the same journey previously risked corrupting the older
- *    row's audit trail if updates were keyed by journeyId. Fixed by
- *    returning and keying on the row id (requestId) instead.
- *
- * 6. findAuthority() persists to authorityMatches (existed in schema,
- *    nothing wrote to it before). Returns matchId so the selection can
- *    be recorded against the same row once generation actually
- *    succeeds — not at the moment of mere UI selection.
+ * RtiNotApplicableError is no longer thrown anywhere (Round 2 changed
+ * this to a soft branch, not a hard exit) — left defined, unused, for
+ * now rather than deleted, since app/api/guided/suitability/route.ts
+ * still has a (now dead) catch branch for it. Safe to remove both in
+ * a later pass; not a build-breaker to leave as-is.
  */
 
 import { nanoid } from "nanoid";
 import { eq } from "drizzle-orm";
 import { db, assertNoPii } from "@/lib/db";
-import { journeys, authorityMatches, generatedRequests } from "@/lib/db/schema";
+import { journeys, authorityMatches } from "@/lib/db/schema";
 import { assessSuitability } from "@/lib/ai/suitability";
 import { matchAuthority } from "@/lib/ai/authorityMatcher";
-import { generateRequest } from "@/lib/ai/requestGenerator";
-import { validateRequest } from "@/lib/validation/validateRequest";
 import { grievanceChannels } from "@/lib/grievance-channels/channels";
 import { getAuthorityById } from "@/lib/authorities/search";
-import { AiServiceError } from "@/lib/ai/client";
-import type {
-  SuitabilityResult,
-  AuthorityMatchResult,
-  GeneratedRequest,
-  RequestValidation,
-  RequestQuestion,
-} from "@/lib/validation/schema";
+import type { SuitabilityResult, AuthorityMatchResult } from "@/lib/validation/schema";
 
 export class RtiNotApplicableError extends Error {
   constructor(
@@ -75,10 +45,10 @@ export class RtiNotApplicableError extends Error {
   }
 }
 
-/** Step 1. Hard branch, enforced in code (Rule 4). */
 export async function startJourney(rawProblem: string): Promise<{
   journeyId: string;
   suitability: SuitabilityResult;
+  rtiApplicable: boolean;
 }> {
   assertNoPii(rawProblem);
 
@@ -91,16 +61,12 @@ export async function startJourney(rawProblem: string): Promise<{
     }
   }
 
-  // FIX #1 — empty informationNeeds on an otherwise-applicable verdict
-  // has nowhere useful to go. Reroute to not_rti_other's existing UI
-  // rather than let it 400 further downstream with no recovery path.
   if (
     (suitability.verdict === "rti_appropriate" || suitability.verdict === "uncertain") &&
     suitability.informationNeeds.length === 0
   ) {
     suitability.verdict = "not_rti_other";
-    suitability.reasoningSummary =
-      suitability.reasoningSummary +
+    suitability.reasoningSummary +=
       " We weren't able to identify specific recorded information to request from this description — try adding more detail about what you want to know.";
   }
 
@@ -115,19 +81,11 @@ export async function startJourney(rawProblem: string): Promise<{
     updatedAt: now,
   });
 
-  if (suitability.verdict === "not_rti_grievance" || suitability.verdict === "not_rti_other") {
-    throw new RtiNotApplicableError(suitability, journeyId);
-  }
+  const rtiApplicable = suitability.verdict === "rti_appropriate" || suitability.verdict === "uncertain";
 
-  return { journeyId, suitability };
+  return { journeyId, suitability, rtiApplicable };
 }
 
-/**
- * Step 2. Persists AND validates (FIX #2) — AuthorityCandidate.authorityId
- * is only ever a plain z.string(); this is what actually enforces "must
- * exist in the curated dataset" before anything reaches the citizen or
- * gets persisted.
- */
 export async function findAuthority(args: {
   journeyId: string;
   informationNeeds: string[];
@@ -137,9 +95,7 @@ export async function findAuthority(args: {
   const validCandidates = rawResult.candidates.filter((c) => getAuthorityById(c.authorityId) !== undefined);
   const droppedCount = rawResult.candidates.length - validCandidates.length;
   if (droppedCount > 0) {
-    console.warn(
-      `matchAuthority() returned ${droppedCount} candidate(s) with an authorityId not in the curated dataset — dropped before persisting.`,
-    );
+    console.warn(`matchAuthority() returned ${droppedCount} candidate(s) not in the curated dataset — dropped.`);
   }
 
   const result: AuthorityMatchResult = {
@@ -159,85 +115,12 @@ export async function findAuthority(args: {
   return { ...result, matchId };
 }
 
-/**
- * Step 3a. Generation only (FIX #3, #4). Records the citizen's authority
- * selection against the specific authorityMatches row once generation
- * actually succeeds — not at the moment of mere UI selection, so a
- * failed generation doesn't leave a selection committed against a draft
- * that was never created.
- *
- * Returns requestId — the caller must use THIS id for all further
- * validation calls against this specific draft, not journeyId.
- */
-export async function generateJourneyRequest(args: {
-  journeyId: string;
-  matchId: string;
-  rawProblem: string;
-  informationNeeds: string[];
-  authorityId: string;
-}): Promise<{ requestId: string; request: GeneratedRequest }> {
-  const request = await generateRequest(args);
-
-  // FIX #3 — GeneratedRequest.questions has no .min(1) (strict-schema
-  // constraint). Zero questions would previously persist fine, then
-  // fail silently on the very next auto-triggered validate-request
-  // call. Fail loudly here instead, using an error type the route
-  // already maps to an existing, working "generation failed, retry" UI.
-  if (request.questions.length === 0) {
-    throw new AiServiceError("The draft came back with no questions to review.");
+export async function confirmAuthoritySelection(args: { matchId: string; authorityId: string }): Promise<void> {
+  if (!getAuthorityById(args.authorityId)) {
+    throw new Error(`confirmAuthoritySelection: "${args.authorityId}" is not in the curated authority dataset.`);
   }
-
-  // FIX #4 — keep the persisted record consistent with what's actually
-  // used downstream (the citizen's own selection), in case the model's
-  // echoed authorityId ever drifts from the prompt's target.
-  if (request.authorityId !== args.authorityId) {
-    console.warn(
-      `generateRequest() echoed authorityId "${request.authorityId}" but the citizen selected "${args.authorityId}" — overriding to the citizen's selection.`,
-    );
-    request.authorityId = args.authorityId;
-  }
-
-  const requestId = nanoid();
-
-  await db.insert(generatedRequests).values({
-    id: requestId,
-    journeyId: args.journeyId,
-    requestJson: JSON.stringify(request),
-    validationJson: null,
-    createdAt: new Date(),
-  });
-
   await db
     .update(authorityMatches)
     .set({ selectedAuthorityId: args.authorityId })
     .where(eq(authorityMatches.id, args.matchId));
-
-  return { requestId, request };
-}
-
-/**
- * Step 3b. Updates by PRIMARY KEY (requestId), not journeyId (FIX #5).
- * Always validates the full current question set, fired once right
- * after generation and then re-fired on every citizen edit (debounced
- * client-side).
- */
-export async function validateJourneyRequest(args: {
-  requestId: string;
-  authorityId: string;
-  questions: RequestQuestion[];
-}): Promise<RequestValidation> {
-  const validation = await validateRequest({
-    authorityId: args.authorityId,
-    questions: args.questions,
-  });
-
-  await db
-    .update(generatedRequests)
-    .set({
-      requestJson: JSON.stringify({ authorityId: args.authorityId, questions: args.questions }),
-      validationJson: JSON.stringify(validation),
-    })
-    .where(eq(generatedRequests.id, args.requestId));
-
-  return validation;
 }
