@@ -1,10 +1,14 @@
 "use client";
 
+import React from "react";
 import { useState, type Dispatch } from "react";
+import type { SVGProps } from "react";
+
 import { ReassuranceBanner } from "./shared/ReassuranceBanner";
 import { StageError } from "./shared/StageError";
 import { LoadingButtonLabel } from "@/components/ui";
 import { guidedCopy } from "@/lib/content/guided-copy";
+
 import {
   IconArrow,
   IconRoad,
@@ -14,13 +18,21 @@ import {
   IconPublicServices,
   IconOther,
 } from "@/components/home/icons";
+
 import type { JourneyState, JourneyAction } from "./types";
 import type { SuitabilityResult } from "@/lib/validation/schema";
-import type { SVGProps } from "react";
 
 type SuitabilityResponse =
-  | { journeyId: string; suitability: SuitabilityResult; rtiApplicable: true }
-  | { journeyId: string; suitability: SuitabilityResult; rtiApplicable: false };
+  | {
+      journeyId: string;
+      suitability: SuitabilityResult;
+      rtiApplicable: true;
+    }
+  | {
+      journeyId: string;
+      suitability: SuitabilityResult;
+      rtiApplicable: false;
+    };
 
 const MAX_CHARS = 2000;
 
@@ -31,7 +43,11 @@ const MAX_CHARS = 2000;
  * still just prefills the textarea; nothing here changes what begin()
  * sends to /api/guided/suitability.
  */
-const DEMO_PROMPTS: { label: string; text: string; icon: (props: SVGProps<SVGSVGElement>) => JSX.Element }[] = [
+const DEMO_PROMPTS: {
+  label: string;
+  text: string;
+  icon: (props: SVGProps<SVGSVGElement>) => React.JSX.Element;
+}[] = [
   {
     label: "Passport delay",
     text: "I applied for my passport renewal at the regional passport office about 45 days ago, but I still haven't received it and no one has told me why it's delayed.",
@@ -73,6 +89,7 @@ const DEMO_PROMPTS: { label: string; text: string; icon: (props: SVGProps<SVGSVG
     icon: IconOther,
   },
 ];
+
 export function IntakeStep({
   state,
   dispatch,
@@ -91,21 +108,44 @@ export function IntakeStep({
       setValidationMessage("Describe the situation before continuing.");
       return;
     }
+
     setValidationMessage("");
-    dispatch({ type: "SET_RAW_PROBLEM", value: localValue });
-    dispatch({ type: "LOADING_START" });
+
+    dispatch({
+      type: "SET_RAW_PROBLEM",
+      value: localValue,
+    });
+
+    dispatch({
+      type: "LOADING_START",
+    });
 
     try {
       const response = await fetch("/api/guided/suitability", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rawProblem: localValue }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          rawProblem: localValue,
+        }),
       });
-      const json = (await response.json()) as SuitabilityResponse | { error: string };
+
+      const json = (await response.json()) as
+        | SuitabilityResponse
+        | { error: string };
 
       if (!response.ok || "error" in json) {
-        const message = "error" in json ? json.error : guidedCopy.shared.genericError;
-        dispatch({ type: "STAGE_ERROR", message });
+        const message =
+          "error" in json
+            ? json.error
+            : guidedCopy.shared.genericError;
+
+        dispatch({
+          type: "STAGE_ERROR",
+          message,
+        });
+
         return;
       }
 
@@ -116,7 +156,10 @@ export function IntakeStep({
         rtiApplicable: json.rtiApplicable,
       });
     } catch {
-      dispatch({ type: "STAGE_ERROR", message: guidedCopy.shared.genericError });
+      dispatch({
+        type: "STAGE_ERROR",
+        message: guidedCopy.shared.genericError,
+      });
     }
   }
 
@@ -125,9 +168,13 @@ export function IntakeStep({
       <ReassuranceBanner />
 
       <div className="flex items-center justify-between gap-3">
-        <label htmlFor="problem" className="text-lg font-semibold text-[color:var(--color-ink)]">
+        <label
+          htmlFor="problem"
+          className="text-lg font-semibold text-[color:var(--color-ink)]"
+        >
           {guidedCopy.intake.heading}
         </label>
+
         {localValue.length > 0 && (
           <button
             type="button"
@@ -141,7 +188,10 @@ export function IntakeStep({
           </button>
         )}
       </div>
-      <p className="mt-2 text-sm text-[color:var(--color-ink-soft)]">{guidedCopy.intake.subheading}</p>
+
+      <p className="mt-2 text-sm text-[color:var(--color-ink-soft)]">
+        {guidedCopy.intake.subheading}
+      </p>
 
       <textarea
         id="problem"
@@ -152,22 +202,32 @@ export function IntakeStep({
         placeholder={guidedCopy.intake.placeholder}
         className="mt-4 w-full rounded-xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] p-3 text-[color:var(--color-ink)] outline-none focus-visible:border-[color:var(--color-navy)]"
       />
+
       <p
         className={`mt-1.5 text-xs ${
-          nearLimit ? "font-semibold text-[color:var(--color-alert)]" : "text-[color:var(--color-ink-faint)]"
+          nearLimit
+            ? "font-semibold text-[color:var(--color-alert)]"
+            : "text-[color:var(--color-ink-faint)]"
         }`}
       >
         {charsLeft} of {MAX_CHARS} characters remaining.
       </p>
-      {validationMessage && <p className="mt-2 text-sm text-[color:var(--color-error)]">{validationMessage}</p>}
+
+      {validationMessage && (
+        <p className="mt-2 text-sm text-[color:var(--color-error)]">
+          {validationMessage}
+        </p>
+      )}
 
       <div className="mt-4">
         <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--color-ink-soft)]">
           Try an example
         </p>
+
         <div className="mt-2 -mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
           {DEMO_PROMPTS.map((demo) => {
             const Icon = demo.icon;
+
             return (
               <button
                 key={demo.label}
@@ -188,7 +248,10 @@ export function IntakeStep({
 
       {state.stageError && (
         <div className="mt-4">
-          <StageError message={state.stageError} onRetry={begin} />
+          <StageError
+            message={state.stageError}
+            onRetry={begin}
+          />
         </div>
       )}
 
