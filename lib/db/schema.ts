@@ -1,15 +1,26 @@
 /**
  * Drizzle table definitions.
  *
- * FIXED (this revision):
- *  - `citizens` moved ABOVE `submissions` so `submissions.citizenId`
- *    can carry a real `.references(() => citizens.id)` — a plain
- *    `const` can't forward-reference a table declared later in the
- *    same file.
- *  - `citizens` now has a unique index on (personaId, source), closing
- *    the double-click/retry race in citizenService.ts's
- *    findOrCreateCitizen() — that function's try/catch depends on this
- *    constraint actually existing to have anything to catch.
+ * THIS REVISION: expressJourneys gains the columns needed to make an
+ * Express filing a REAL, appealable filing instead of a parallel demo
+ * record that First Appeal can never see:
+ *   - citizenId          — set only at finalize time, same discipline
+ *                           as submissions.citizenId (never before).
+ *   - applicantName /
+ *     applicantAddress    — collected in the new Express "file" step,
+ *                           independent of the citizens table (same
+ *                           pattern as the First Appeal form's own
+ *                           name/address fields).
+ *   - isBpl               — drives fee/payment skip, same as Official.
+ *   - fileNamesJson        — demo-only attachment names, never uploaded.
+ *   - submissionId         — set once finalizeExpressFiling() actually
+ *                           writes the row into `submissions`. This is
+ *                           what makes finalize idempotent AND what
+ *                           makes an Express filing show up in
+ *                           listFilingsForCitizen() for First Appeal —
+ *                           without this, Express filings live only in
+ *                           expressJourneys and are permanently
+ *                           invisible to the appeal gate.
  */
 
 import { sqliteTable, text, integer, uniqueIndex } from "drizzle-orm/sqlite-core";
@@ -30,9 +41,6 @@ export const authorityMatches = sqliteTable("authority_matches", {
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
 });
 
-// Unused by Guided since Round 2 (request drafting moved to /file-rti).
-// Left in place rather than dropped — deleting a table is a deliberate
-// migration, not a side effect of a UI change.
 export const generatedRequests = sqliteTable("generated_requests", {
   id: text("id").primaryKey(),
   journeyId: text("journey_id").references(() => journeys.id),
@@ -41,15 +49,6 @@ export const generatedRequests = sqliteTable("generated_requests", {
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
 });
 
-/**
- * The ONLY table that stores citizen identity (name/address).
- * assertNoPii()/redactPii() (lib/db/index.ts) never touch this table —
- * that boundary governs free-text and AI-generated fields only.
- *
- * Unique index on (personaId, source) — this is the DB-level guarantee
- * that makes findOrCreateCitizen()'s race-safety in citizenService.ts
- * actually real, not just a hopeful select-then-insert.
- */
 export const citizens = sqliteTable(
   "citizens",
   {
@@ -71,9 +70,6 @@ export const citizens = sqliteTable(
 export const submissions = sqliteTable("submissions", {
   id: text("id").primaryKey(),
   journeyId: text("journey_id").references(() => journeys.id),
-  // Nullable — a submission is only ever linked to a citizen at the
-  // moment of actual filing in /file-rti, never before. Now a real FK
-  // (was a bare text column) since citizens is declared above this.
   citizenId: text("citizen_id").references(() => citizens.id),
   authorityId: text("authority_id").notNull(),
   questionsJson: text("questions_json").notNull(),
@@ -100,6 +96,14 @@ export const officialResponses = sqliteTable("official_responses", {
   receivedAt: integer("received_at", { mode: "timestamp" }).notNull(),
 });
 
+/**
+ * Express workspace table — draft/check state lives here for as long
+ * as the citizen is editing. citizenId/applicantName/applicantAddress/
+ * isBpl/fileNamesJson are only ever populated from the file step
+ * onward (login-gated). submissionId is set exactly once, by
+ * finalizeExpressFiling(), the moment a real `submissions` row is
+ * written — see lib/services/expressService.ts.
+ */
 export const expressJourneys = sqliteTable("express_journeys", {
   id: text("id").primaryKey(),
   authorityId: text("authority_id").notNull(),
@@ -108,6 +112,12 @@ export const expressJourneys = sqliteTable("express_journeys", {
   authorityFitJson: text("authority_fit_json"),
   overridden: integer("overridden", { mode: "boolean" }).notNull().default(false),
   registrationNumber: text("registration_number"),
+  citizenId: text("citizen_id").references(() => citizens.id),
+  applicantName: text("applicant_name"),
+  applicantAddress: text("applicant_address"),
+  isBpl: integer("is_bpl", { mode: "boolean" }).notNull().default(false),
+  fileNamesJson: text("file_names_json"),
+  submissionId: text("submission_id").references(() => submissions.id),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
   submittedAt: integer("submitted_at", { mode: "timestamp" }),
