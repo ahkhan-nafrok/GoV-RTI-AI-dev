@@ -2,29 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AppShell, Breadcrumbs, PageHeader } from "@/components/site-shell";
-import { ErrorState, LoadingButtonLabel } from "@/components/ui";
-import { IconArrow, IconDraft, IconEducation, IconPension, IconSparkle } from "@/components/home/icons";
+import { ExpressSiteShell } from "@/components/express/ExpressSiteShell";
+import { expressCopy } from "@/lib/content/express-copy";
 import { searchAuthorities } from "@/lib/authorities/search";
 
-/**
- * Retheme note: start() — POST /api/express/draft, then push to the
- * new draft's page — is unchanged.
- *
- * ADDITIVE (flagged): the "Try a demo" section is new. Each card
- * resolves a real authority at click time via searchAuthorities(),
- * the same lookup AuthorityBrowser already uses — no hardcoded
- * authority IDs, so this can't drift from lib/authorities/authorities.ts.
- * It creates a draft (existing endpoint), PATCHes it with the resolved
- * authorityId + preset example questions (existing endpoint, same
- * shape the draft page already sends on every edit), then lands on
- * the draft page pre-filled and still fully editable — nothing is
- * auto-submitted.
- */
-
-const DEMO_SCENARIOS = [
+const TEMPLATES = [
   {
-    icon: IconDraft,
     keyword: "passport",
     label: "Passport application delay",
     questions: [
@@ -33,7 +16,6 @@ const DEMO_SCENARIOS = [
     ],
   },
   {
-    icon: IconPension,
     keyword: "EPFO",
     label: "PF withdrawal pending",
     questions: [
@@ -42,7 +24,6 @@ const DEMO_SCENARIOS = [
     ],
   },
   {
-    icon: IconEducation,
     keyword: "scholarship",
     label: "Scholarship not disbursed",
     questions: [
@@ -55,7 +36,7 @@ const DEMO_SCENARIOS = [
 export default function ExpressPage() {
   const router = useRouter();
   const [starting, setStarting] = useState(false);
-  const [demoLoadingKeyword, setDemoLoadingKeyword] = useState<string | null>(null);
+  const [templateLoading, setTemplateLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function start() {
@@ -74,16 +55,15 @@ export default function ExpressPage() {
     }
   }
 
-  async function startDemo(scenario: (typeof DEMO_SCENARIOS)[number]) {
-    setDemoLoadingKeyword(scenario.keyword);
+  async function startTemplate(template: (typeof TEMPLATES)[number]) {
+    setTemplateLoading(template.keyword);
     setError(null);
     try {
-      const match = searchAuthorities(scenario.keyword, 1)[0];
+      const match = searchAuthorities(template.keyword, 1)[0];
       if (!match) {
-        setError("Couldn't find a matching authority for this demo. Try Start draft instead.");
+        setError("No matching authority found for this template. Use Start draft instead.");
         return;
       }
-
       const createRes = await fetch("/api/express/draft", { method: "POST" });
       const createJson = await createRes.json();
       if (!createRes.ok) {
@@ -97,7 +77,7 @@ export default function ExpressPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           authorityId: match.id,
-          questions: scenario.questions.map((text, i) => ({ id: `demo-${i}`, text })),
+          questions: template.questions.map((text, i) => ({ id: `t-${i}`, text })),
         }),
       });
       const patchJson = await patchRes.json();
@@ -105,77 +85,50 @@ export default function ExpressPage() {
         setError(patchJson.error);
         return;
       }
-
       router.push(`/express/draft/${draftId}`);
     } finally {
-      setDemoLoadingKeyword(null);
+      setTemplateLoading(null);
     }
   }
 
   return (
-    <AppShell>
-      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Express" }]} />
-      <PageHeader eyebrow="Beta" title="Express">
-        <p>
-          For people who already know RTI. Choose the authority yourself, write your own questions, and get a
-          quick AI check that your chosen office is a plausible fit — no guided walkthrough.
-        </p>
-      </PageHeader>
+    <ExpressSiteShell stage="draft">
+      <div className="max-w-xl">
+        <h1 className="text-xl font-bold text-slate-900">{expressCopy.entry.heading}</h1>
+        <p className="mt-1.5 text-sm text-slate-600">{expressCopy.entry.subheading}</p>
 
-      <div className="mt-8 max-w-2xl rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 shadow-sm sm:p-8">
         {error && (
-          <div className="mb-5">
-            <ErrorState>{error}</ErrorState>
-          </div>
+          <p className="mt-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
         )}
-        <h2 className="text-lg font-semibold text-[color:var(--color-ink)]">Start from scratch</h2>
-        <p className="mt-1.5 text-sm text-[color:var(--color-ink-soft)]">
-          Pick your own authority and write your own questions from an empty draft.
-        </p>
+
         <button
           type="button"
           onClick={start}
           disabled={starting}
-          className="mt-4 rounded-full bg-[color:var(--color-navy)] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)] disabled:opacity-60 disabled:hover:bg-[color:var(--color-navy)]"
+          className="mt-6 rounded bg-teal-700 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:opacity-60"
         >
-          {starting ? <LoadingButtonLabel label="Starting…" /> : "Start draft"}
+          {starting ? "Starting…" : expressCopy.entry.ctaPrimary}
         </button>
-      </div>
 
-      <div className="mt-8 max-w-2xl">
-        <p className="flex items-center gap-1.5 text-sm font-semibold text-[color:var(--color-navy)]">
-          <IconSparkle className="size-4 text-[color:var(--color-saffron)]" />
-          Or try a demo
-        </p>
-        <p className="mt-1.5 text-sm text-[color:var(--color-ink-soft)]">
-          Jumps straight to a pre-filled draft for a common scenario — you can edit everything before filing.
-        </p>
+        <div className="mt-10 border-t border-slate-200 pt-6">
+          <p className="text-sm font-semibold text-slate-900">{expressCopy.entry.demoHeading}</p>
+          <p className="mt-1 text-xs text-slate-500">{expressCopy.entry.demoSubheading}</p>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          {DEMO_SCENARIOS.map((scenario) => {
-            const Icon = scenario.icon;
-            const isLoading = demoLoadingKeyword === scenario.keyword;
-            return (
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {TEMPLATES.map((t) => (
               <button
-                key={scenario.keyword}
+                key={t.keyword}
                 type="button"
-                onClick={() => startDemo(scenario)}
-                disabled={demoLoadingKeyword !== null}
-                className="group flex flex-col rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-4 text-left transition-colors hover:border-[color:var(--color-navy)] hover:bg-[color:var(--color-navy-soft)] disabled:opacity-60"
+                onClick={() => startTemplate(t)}
+                disabled={templateLoading !== null}
+                className="rounded border border-slate-200 bg-white p-3 text-left text-xs font-medium text-slate-700 transition-colors hover:border-teal-600 disabled:opacity-60"
               >
-                <span className="grid size-9 place-items-center rounded-full bg-[color:var(--color-navy-soft)] text-[color:var(--color-navy)] group-hover:bg-[color:var(--color-navy)] group-hover:text-white">
-                  <Icon className="size-4" />
-                </span>
-                <p className="mt-3 flex-1 text-sm font-semibold text-[color:var(--color-ink)]">{scenario.label}</p>
-                <span className="mt-2 flex items-center gap-1 text-xs font-semibold text-[color:var(--color-ink-faint)] group-hover:text-[color:var(--color-navy)]">
-                  {isLoading ? "Preparing…" : "Try this"}
-                  {!isLoading && <IconArrow className="size-3.5 transition-transform group-hover:translate-x-1" />}
-                </span>
+                {templateLoading === t.keyword ? "Preparing…" : t.label}
               </button>
-            );
-          })}
+            ))}
+          </div>
         </div>
       </div>
-    </AppShell>
+    </ExpressSiteShell>
   );
 }
