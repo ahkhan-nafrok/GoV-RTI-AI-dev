@@ -74,13 +74,13 @@ export default function AppealConfirmation() {
       </div>
 
       <div className="mt-6 flex justify-center gap-3">
-        
+        <a
           href="/view-status"
           className="rounded-full border border-[color:var(--color-border-warm)] px-6 py-3 text-sm font-semibold text-[color:var(--color-navy)] no-underline transition-colors hover:border-[color:var(--color-navy)] hover:bg-[color:var(--color-navy-soft)]"
         >
           Track Status
         </a>
-        
+        <a
           href="/"
           className="rounded-full bg-[color:var(--color-navy)] px-6 py-3 text-sm font-semibold text-white no-underline transition-colors hover:bg-[color:var(--color-navy-hover)]"
         >
