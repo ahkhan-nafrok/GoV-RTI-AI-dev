@@ -1,94 +1,54 @@
-"use client";
+// app/(express)/express/file/[id]/page.tsx
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth/session";
+import { getExpressDraft, ExpressNotFoundError } from "@/lib/services/expressService";
+import { getAuthorityById } from "@/lib/authorities/search";
+import { getDocumentChecklist } from "@/lib/content/document-checklists";
+import { ExpressSiteShell } from "@/components/express/ExpressSiteShell";
+import { ExpressFileFormClient } from "@/components/express/ExpressFileFormClient";
 
-import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import { expressCopy } from "@/lib/content/express-copy";
-import { OfficialSourceCard, ErrorState } from "@/components/ui";
-import type { ExpressStage } from "@/lib/validation/schema";
+export default async function ExpressFileEntry({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
 
-export default function ExpressFilePage() {
-  const { id } = useParams<{ id: string }>();
-  const router = useRouter();
-  const [stage, setStage] = useState<ExpressStage | null>(null);
-  const [registrationNumber, setRegistrationNumber] = useState<string | null>(null);
-  const [filing, setFiling] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const session = await getSession();
+  if (!session) {
+    redirect(`/login?returnTo=${encodeURIComponent(`/express/file/${id}`)}`);
+  }
 
-  useEffect(() => {
-    const navEntry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-    const isReload = navEntry?.type === "reload";
-
-    fetch(`/api/express/draft/${id}`)
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.error) {
-          setError(json.error);
-          return;
-        }
-        const draft = json.draft;
-        if (draft.stage === "submitted") {
-          setStage("submitted");
-          setRegistrationNumber(draft.registrationNumber);
-          return; // always show the receipt, reload or not
-        }
-        if (draft.stage === "draft" || isReload) {
-          router.replace(`/express/draft/${id}`);
-          return;
-        }
-        setStage(draft.stage);
-      });
-  }, [id, router]);
-
-  async function file() {
-    setFiling(true);
-    try {
-      const res = await fetch(`/api/express/file/${id}`, { method: "POST" });
-      const json = await res.json();
-      if (!res.ok) {
-        setError(json.error);
-        return;
-      }
-      setStage("submitted");
-      setRegistrationNumber(json.draft.registrationNumber);
-    } finally {
-      setFiling(false);
+  let draft;
+  try {
+    draft = await getExpressDraft(id);
+  } catch (error) {
+    if (error instanceof ExpressNotFoundError) {
+      return (
+        <ExpressSiteShell stage="file" citizenName={session.name}>
+          <p className="text-sm text-slate-600">We couldn&apos;t find that draft. Start a new one from Express.</p>
+        </ExpressSiteShell>
+      );
     }
+    throw error;
   }
 
-  if (error) return <ErrorState>{error}</ErrorState>;
-  if (!stage) return <p className="text-sm text-slate-600">Loading…</p>;
+  if (draft.stage === "draft") redirect(`/express/draft/${id}`);
+  if (draft.stage === "submitted") redirect(`/express/confirmation/${id}`);
 
-  if (stage === "submitted") {
-    return (
-      <section className="max-w-2xl space-y-5">
-        <h1 className="text-lg font-semibold text-slate-950">{expressCopy.file.filedHeading}</h1>
-        <OfficialSourceCard>
-          <p className="font-semibold">{expressCopy.file.demoNoticeHeading}</p>
-          <p className="mt-2">{expressCopy.file.demoNoticeBody}</p>
-          <p className="mt-3">
-            <span className="font-semibold">{expressCopy.file.registrationLabel}: </span>
-            {registrationNumber}
-          </p>
-        </OfficialSourceCard>
-        <p className="text-sm text-slate-600">{expressCopy.file.filedBody}</p>
-      </section>
-    );
-  }
+  const authority = getAuthorityById(draft.authorityId);
+  const checklist = getDocumentChecklist(draft.authorityId);
 
   return (
-    <section className="max-w-2xl space-y-5">
-      <h1 className="text-lg font-semibold text-slate-950">{expressCopy.file.heading}</h1>
-      <OfficialSourceCard>
-        <p>{expressCopy.file.demoNoticeBody}</p>
-      </OfficialSourceCard>
-      <button
-        type="button"
-        onClick={file}
-        disabled={filing}
-        className="rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white disabled:opacity-60"
-      >
-        {filing ? "Filing…" : expressCopy.file.ctaPrimary}
-      </button>
-    </section>
+    <ExpressSiteShell stage="file" citizenName={session.name}>
+      <ExpressFileFormClient
+        draftId={id}
+        authorityName={authority?.name ?? draft.authorityId}
+        checklist={checklist}
+        initialName={draft.applicantName ?? ""}
+        initialAddress={draft.applicantAddress ?? ""}
+        citizenName={session.name}
+      />
+    </ExpressSiteShell>
   );
 }
