@@ -1,35 +1,63 @@
+/**
+ * Express copy. Deliberately terse — no reassurance banners, no
+ * "here's what we understood" framing. Express is for someone who
+ * already knows RTI; the tone should read as a filing tool, not a
+ * guided conversation. Compare against guided-copy.ts if you want to
+ * see the contrast made explicit.
+ */
 export const expressCopy = {
   entry: {
-    heading: "Express",
-    subheading: "For people who already know RTI and want speed. Pick the office, write your own questions.",
+    heading: "Express Filing",
+    subheading: "Pick the authority yourself, write your own request, file it your way.",
     ctaPrimary: "Start draft",
+    demoHeading: "Or start from a template",
+    demoSubheading: "Pre-fills a draft you can still edit before running the check.",
   },
   draft: {
-    heading: "Your draft",
-    subheading: "Choose an authority and write your own questions — nothing is generated for you.",
-    addQuestion: "Add another question",
+    heading: "Authority & Request",
+    subheading: "Manual authority selection. Write your own questions — nothing is drafted for you.",
+    authorityLabel: "Authority",
+    questionsLabel: "Questions",
+    addQuestion: "Add question",
     removeQuestion: "Remove",
-    lastSavedPrefix: "Last saved",
+    lastSavedPrefix: "Saved",
     saving: "Saving…",
-    ctaPrimary: "Continue to check",
+    ctaPrimary: "Run check",
   },
   check: {
-    heading: "Quick check",
-    matchGoodHeading: "Authority likely correct",
-    matchBadHeading: "This may not be the right authority",
-    suggestedLabel: "Suggested instead",
+    heading: "Authority Check",
+    matchGoodLabel: "Plausible match — proceed",
+    matchBadLabel: "May not be the right authority",
     useSuggested: "Use suggested authority",
     keepMine: "Keep my selection",
-    backToDraft: "Back to draft",
-    ctaPrimary: "Proceed to filing",
+    keptLabel: "Kept — you can proceed",
+    backToDraft: "Back",
+    ctaPrimary: "Continue to filing",
   },
   file: {
-    heading: "Review and file",
-    demoNoticeHeading: "This is a demo record",
-    demoNoticeBody: "Nothing has actually been submitted to the Government of India.",
+    heading: "Applicant Details",
+    filingWithLabel: "Filing with",
+    haveReadyLabel: "Have ready",
+    nameLabel: "Applicant Name",
+    addressLabel: "Address",
+    bplLabel: "Below Poverty Line?",
+    bplNote: "Fee waived — attach your BPL certificate below.",
+    attachmentsLabel: "Attachments",
+    attachmentsNote: "PDF, JPG, or PNG. Demo — not actually uploaded.",
+    ctaBpl: "Submit application",
+    ctaFee: "Continue to payment",
+  },
+  payment: {
+    heading: "Payment",
+    demoNotice: "Demo only — no real payment is processed.",
+    feeLabel: "RTI fee",
+    ctaPrimary: "Make Payment",
+  },
+  confirmation: {
+    heading: "Filed",
+    demoNotice: "Demo record — nothing was actually submitted to the Government of India.",
     registrationLabel: "Reference number",
-    ctaPrimary: "File now",
-    filedHeading: "Filed",
-    filedBody: "This request has been recorded. There is nothing further to edit.",
+    trackStatus: "Track Status",
+    home: "Home",
   },
 } as const;
