@@ -1,14 +1,13 @@
+// app/(express)/express/draft/[id]/page.tsx
 "use client";
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { ExpressSiteShell } from "@/components/express/ExpressSiteShell";
+import { AuthorityPicker } from "@/components/express/AuthorityPicker";
 import { expressCopy } from "@/lib/content/express-copy";
-import { authorities } from "@/lib/authorities/authorities";
-import { searchAuthorities, getAuthorityById } from "@/lib/authorities/search";
-import { ErrorState, LoadingButtonLabel, Spinner } from "@/components/ui";
-import { IconArrow, IconLandmark, IconMessage } from "@/components/home/icons";
-import type { ExpressQuestion, ExpressStage } from "@/lib/validation/schema";
-import type { Authority } from "@/lib/validation/schema";
+import { IconDraft } from "@/components/home/icons";
+import type { ExpressQuestion, ExpressStage, Authority } from "@/lib/validation/schema";
 
 type DraftState = {
   authorityId: string;
@@ -17,99 +16,7 @@ type DraftState = {
 };
 
 const DEBOUNCE_MS = 600;
-
-/**
- * Retheme note: persist()/setAuthority()/editQuestion()/addQuestion()/
- * removeQuestion()/continueToCheck() and the debounce timer are all
- * unchanged — same endpoints, same payload shapes, same 600ms debounce.
- *
- * UX change (the one you asked for): the authority picker used to be
- * an always-open AuthorityBrowser card. It's now a closed-by-default
- * dropdown button that opens a search panel — same underlying
- * searchAuthorities()/authorities data as Guided's AuthorityBrowser,
- * just different chrome, built locally here so Guided's shared
- * component is untouched.
- */
-function AuthorityDropdown({
-  selectedId,
-  onSelect,
-}: {
-  selectedId: string;
-  onSelect: (authority: Authority) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const selected = selectedId ? getAuthorityById(selectedId) : null;
-  const results = query.trim().length > 0 ? searchAuthorities(query.trim(), 8) : authorities;
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 rounded-xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] px-4 py-3 text-left text-sm transition-colors hover:border-[color:var(--color-navy)]"
-      >
-        <span className="flex items-center gap-3">
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[color:var(--color-navy-soft)] text-[color:var(--color-navy)]">
-            <IconLandmark className="size-4" />
-          </span>
-          <span className={selected ? "font-semibold text-[color:var(--color-ink)]" : "text-[color:var(--color-ink-faint)]"}>
-            {selected ? selected.name : "Choose an authority"}
-          </span>
-        </span>
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={`size-4 shrink-0 text-[color:var(--color-ink-faint)] transition-transform ${open ? "rotate-180" : ""}`}
-          aria-hidden="true"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
-
-      {open && (
-        <div className="absolute z-20 mt-2 w-full overflow-hidden rounded-xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] shadow-lg">
-          <div className="border-b border-[color:var(--color-border-warm)] p-3">
-            <input
-              autoFocus
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search authorities…"
-              className="w-full rounded-lg border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] px-3 py-2 text-sm text-[color:var(--color-ink)] outline-none focus-visible:border-[color:var(--color-navy)]"
-            />
-          </div>
-          <div className="max-h-64 overflow-y-auto p-2">
-            {results.length === 0 && (
-              <p className="px-2 py-3 text-sm text-[color:var(--color-ink-faint)]">No authorities match.</p>
-            )}
-            {results.map((authority) => (
-              <button
-                key={authority.id}
-                type="button"
-                onClick={() => {
-                  onSelect(authority);
-                  setOpen(false);
-                  setQuery("");
-                }}
-                className={`block w-full rounded-lg px-3 py-2.5 text-left text-sm transition-colors hover:bg-[color:var(--color-navy-soft)] ${
-                  authority.id === selectedId ? "bg-[color:var(--color-navy-soft)]" : ""
-                }`}
-              >
-                <p className="font-semibold text-[color:var(--color-ink)]">{authority.name}</p>
-                <p className="mt-0.5 text-xs text-[color:var(--color-ink-soft)]">{authority.scope}</p>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
+const CHECK_TIMEOUT_MS = 20_000;
 
 export default function ExpressDraftPage() {
   const { id } = useParams<{ id: string }>();
@@ -149,6 +56,8 @@ export default function ExpressDraftPage() {
           return;
         }
         setLastSaved(new Date());
+      } catch {
+        // Autosave failure is non-blocking.
       } finally {
         setSaving(false);
       }
@@ -182,11 +91,7 @@ export default function ExpressDraftPage() {
 
   function removeQuestion(qid: string) {
     if (!draft) return;
-    const next = {
-      ...draft,
-      questions: draft.questions.filter((q) => q.id !== qid),
-      stage: "draft" as const,
-    };
+    const next = { ...draft, questions: draft.questions.filter((q) => q.id !== qid), stage: "draft" as const };
     setDraft(next);
     persist(next);
   }
@@ -194,116 +99,155 @@ export default function ExpressDraftPage() {
   async function continueToCheck() {
     setContinuing(true);
     setError(null);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
     try {
-      const res = await fetch(`/api/express/check/${id}`, { method: "POST" });
+      const res = await fetch(`/api/express/check/${id}`, { method: "POST", signal: controller.signal });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error);
+        setError(json.error ?? "We couldn't run the check. Please try again.");
         return;
       }
       router.push(`/express/check/${id}`);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setError("This is taking longer than expected. Please try again.");
+      } else {
+        setError("We couldn't reach the server. Check your connection and try again.");
+      }
     } finally {
+      clearTimeout(timer);
       setContinuing(false);
     }
   }
 
-  if (error) return <ErrorState>{error}</ErrorState>;
+  if (error && !draft) {
+    return (
+      <ExpressSiteShell stage="draft">
+        <p className="text-sm font-medium text-red-600">{error}</p>
+      </ExpressSiteShell>
+    );
+  }
   if (!draft) {
     return (
-      <p className="flex items-center gap-2 text-sm font-medium text-[color:var(--color-ink-soft)]">
-        <Spinner className="size-4 text-[color:var(--color-navy)]" />
-        Loading…
-      </p>
+      <ExpressSiteShell stage="draft">
+        <p className="text-sm text-slate-500">Loading…</p>
+      </ExpressSiteShell>
     );
   }
 
   const canContinue = draft.authorityId.length > 0 && draft.questions.some((q) => q.text.trim().length > 0);
 
   return (
-    <section className="max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-lg font-semibold text-[color:var(--color-ink)]">{expressCopy.draft.heading}</h1>
-        <p className="mt-1.5 text-sm text-[color:var(--color-ink-soft)]">{expressCopy.draft.subheading}</p>
-      </div>
-
-      <section className="rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-5 shadow-sm">
-        <p className="flex items-center gap-2 text-sm font-semibold text-[color:var(--color-ink)]">
-          <span className="grid size-5 place-items-center rounded-full bg-[color:var(--color-navy)] text-[10px] font-bold text-white">
-            1
+    <ExpressSiteShell stage="draft">
+      <div className="max-w-xl">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-teal-50 text-teal-700">
+            <IconDraft className="size-5" />
           </span>
-          Choose the authority
-        </p>
-        <div className="mt-3">
-          <AuthorityDropdown selectedId={draft.authorityId} onSelect={setAuthority} />
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-700">Express Filing</p>
+            <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">{expressCopy.draft.heading}</h1>
+          </div>
         </div>
-      </section>
+        <p className="mt-3 text-sm leading-6 text-slate-600">{expressCopy.draft.subheading}</p>
 
-      <section className="rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-5 shadow-sm">
-        <p className="flex items-center gap-2 text-sm font-semibold text-[color:var(--color-ink)]">
-          <span className="grid size-5 place-items-center rounded-full bg-[color:var(--color-navy)] text-[10px] font-bold text-white">
-            2
-          </span>
-          Your questions
-        </p>
-
-        <div className="mt-3 space-y-3">
-          {draft.questions.map((q, i) => (
-            <div key={q.id} className="rounded-xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] p-3.5">
-              <div className="flex items-start gap-2.5">
-                <span className="mt-2 grid size-5 shrink-0 place-items-center rounded-full bg-[color:var(--color-navy-soft)] text-[color:var(--color-navy)]">
-                  <IconMessage className="size-3" />
-                </span>
-                <textarea
-                  value={q.text}
-                  onChange={(e) => editQuestion(q.id, e.target.value)}
-                  rows={2}
-                  placeholder={`Question ${i + 1}`}
-                  className="w-full resize-none rounded-lg border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-2.5 text-sm text-[color:var(--color-ink)] outline-none focus-visible:border-[color:var(--color-navy)]"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => removeQuestion(q.id)}
-                className="mt-2 ml-7 text-xs font-semibold text-[color:var(--color-error)] hover:underline"
-              >
-                {expressCopy.draft.removeQuestion}
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            onClick={addQuestion}
-            className="w-full rounded-xl border border-dashed border-[color:var(--color-border-warm)] px-4 py-3 text-sm font-semibold text-[color:var(--color-ink-soft)] transition-colors hover:border-[color:var(--color-navy)] hover:text-[color:var(--color-navy)]"
-          >
-            + {expressCopy.draft.addQuestion}
-          </button>
-        </div>
-      </section>
-
-      <div className="flex items-center justify-between gap-4">
-        <p className="text-xs font-medium text-[color:var(--color-ink-faint)]">
-          {saving
-            ? "Saving…"
-            : lastSaved
-              ? `${expressCopy.draft.lastSavedPrefix} ${lastSaved.toLocaleTimeString()}`
-              : ""}
-        </p>
-        <button
-          type="button"
-          onClick={continueToCheck}
-          disabled={!canContinue || continuing}
-          className="rounded-full bg-[color:var(--color-navy)] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)] disabled:opacity-50 disabled:hover:bg-[color:var(--color-navy)]"
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            continueToCheck();
+          }}
+          className="mt-6 space-y-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
         >
-          {continuing ? (
-            <LoadingButtonLabel label="Checking…" />
-          ) : (
-            <span className="flex items-center gap-1.5">
-              {expressCopy.draft.ctaPrimary}
-              <IconArrow className="size-4" />
-            </span>
+          {/* Authority — plain labeled field, no boxed wrapper */}
+          <div>
+            <label className="block text-sm font-medium text-slate-900">
+              <span className="text-red-600">*</span> {expressCopy.draft.authorityLabel}
+            </label>
+            <div className="mt-1.5 max-w-sm">
+              <AuthorityPicker selectedId={draft.authorityId} onSelect={setAuthority} />
+            </div>
+          </div>
+
+          {/* Questions — sequential plain fields, same visual weight as
+              any other field on the form. No per-question card, no
+              shaded background — this is what made it read as a
+              form-builder tool instead of a real application. */}
+          <div>
+            <label className="block text-sm font-medium text-slate-900">
+              <span className="text-red-600">*</span> {expressCopy.draft.questionsLabel}
+            </label>
+            <p className="mt-1 text-xs text-slate-500">
+              Ask for recorded information — status, dates, copies of orders or correspondence.
+            </p>
+
+            <div className="mt-3 space-y-4">
+              {draft.questions.map((q, i) => (
+                <div key={q.id}>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-slate-500">Question {i + 1}</span>
+                    {draft.questions.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeQuestion(q.id)}
+                        className="text-xs font-semibold text-red-600 hover:underline"
+                      >
+                        {expressCopy.draft.removeQuestion}
+                      </button>
+                    )}
+                  </div>
+                  <textarea
+                    value={q.text}
+                    onChange={(e) => editQuestion(q.id, e.target.value)}
+                    rows={2}
+                    placeholder="e.g. What is the current status of my application?"
+                    className="mt-1.5 w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 text-sm leading-6 outline-none focus-visible:border-teal-600"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={addQuestion}
+              className="mt-3 text-sm font-semibold text-teal-700 hover:underline"
+            >
+              + {expressCopy.draft.addQuestion}
+            </button>
+          </div>
+
+          {error && (
+            <p className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-600">
+              {error}
+            </p>
           )}
-        </button>
+
+          <p className="text-xs font-medium text-slate-400">
+            {saving ? expressCopy.draft.saving : lastSaved ? `${expressCopy.draft.lastSavedPrefix} ${lastSaved.toLocaleTimeString()}` : ""}
+          </p>
+
+          <div className="flex justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => router.push("/express")}
+              className="rounded-full border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-600 transition-colors hover:border-teal-700 hover:text-teal-700"
+            >
+              Back
+            </button>
+            <button
+              type="submit"
+              disabled={!canContinue || continuing}
+              className={`rounded-full px-6 py-3 text-sm font-semibold transition-colors ${
+                !canContinue || continuing
+                  ? "bg-slate-200 text-slate-400"
+                  : "bg-teal-700 text-white hover:bg-teal-800"
+              }`}
+            >
+              {continuing ? "Checking…" : expressCopy.draft.ctaPrimary}
+            </button>
+          </div>
+        </form>
       </div>
-    </section>
+    </ExpressSiteShell>
   );
 }
