@@ -6,6 +6,7 @@ import { getSession } from "@/lib/auth/session";
 import { getFilingContext, FileRtiNotFoundError } from "@/lib/services/fileRtiService";
 import { getDocumentChecklist } from "@/lib/content/document-checklists";
 import { IconShield } from "@/components/home/icons";
+import { FileRtiGuidelinesModal } from "@/components/official/file-rti-guidelines-modal";
 
 /**
  * Real session gate, not just a UI nicety — getSession() runs
@@ -17,6 +18,11 @@ import { IconShield } from "@/components/home/icons";
  * The actual write-time gate is /api/file-rti/submit, which re-checks
  * the session independently — this page's redirect is a UX
  * convenience, not the only enforcement point.
+ *
+ * ADDED: <FileRtiGuidelinesModal /> — a one-time (per login session)
+ * guidelines overlay, scoped to this route only. It's a client
+ * component mounted as a child here; this page itself stays an async
+ * Server Component, no "use client" needed on this file.
  */
 export default async function FileRtiEntry({
   searchParams,
@@ -60,6 +66,8 @@ export default async function FileRtiEntry({
 
   return (
     <OfficialSiteShell>
+      <FileRtiGuidelinesModal />
+
       <div className="flex items-center gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[color:var(--color-navy-soft)] text-[color:var(--color-navy)]">
           <IconShield className="size-5" />
