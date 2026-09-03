@@ -1,14 +1,7 @@
-/**
- * Express validation — mirrors validateRequest.ts's discipline
- * (deterministic first, AI only if that passes, fail closed on AI
- * error) but scoped to Express. Deliberately NO question-quality AI
- * check here — Express does not "enhance" the citizen's own wording;
- * the only AI involvement in this route is authorityFit.
- */
-
+// lib/validation/validateExpressDraft.ts
 import { getAuthorityById } from "@/lib/authorities/search";
 import { checkAuthorityFit } from "@/lib/ai/expressAuthorityFit";
-import { AiServiceError } from "@/lib/ai/client";
+import { AiServiceError, AiConfigurationError } from "@/lib/ai/client";
 import type { DeterministicCheck, ExpressAuthorityFit, ExpressQuestion } from "./schema";
 
 const MAX_QUESTION_LENGTH = 500;
@@ -34,6 +27,12 @@ const FAILED_CLOSED_FIT: ExpressAuthorityFit = {
   suggestedAuthorityId: null,
 };
 
+/**
+ * FIX: previously only caught AiServiceError, leaving AiConfigurationError
+ * (missing/misconfigured Azure env vars) to propagate uncaught. Every
+ * other AI boundary in this app fails closed on ANY AI-layer error —
+ * this now matches that discipline instead of being the one exception.
+ */
 export async function validateExpressDraft(args: {
   authorityId: string;
   questions: ExpressQuestion[];
@@ -49,7 +48,7 @@ export async function validateExpressDraft(args: {
     const authorityFit = await checkAuthorityFit(args);
     return { deterministic, authorityFit };
   } catch (error) {
-    if (error instanceof AiServiceError) {
+    if (error instanceof AiServiceError || error instanceof AiConfigurationError) {
       return { deterministic, authorityFit: FAILED_CLOSED_FIT };
     }
     throw error;
