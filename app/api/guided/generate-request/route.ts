@@ -1,28 +1,27 @@
 /**
  * POST /api/guided/generate-request
  *
- * CHANGED (this revision): body now requires matchId (from the
- * authority route's response) so the selection can be recorded against
- * the right authorityMatches row. Response now includes requestId,
- * which the client must store and use for all subsequent
- * validate-request calls against this draft — see requestService.ts
- * BUGFIX #4 for why journeyId alone isn't safe to key updates on here.
+ * REPURPOSED (this revision). The function this route used to call —
+ * generateJourneyRequest() — was removed from requestService.ts in the
+ * Round 2 rewrite (request drafting moved out of Guided entirely), but
+ * this route still imported it, which broke the build. Kept the same
+ * route path (fewer new endpoints to track) but pointed it at
+ * fileRtiService.generateReferenceQuestions() instead.
  *
- * CHANGED: checkRateLimit now scoped to this route ("generate-request").
+ * Semantics changed, not just the implementation: this now returns
+ * advisory reference questions for /file-rti's form to display
+ * alongside the citizen's own free-text box — never written into the
+ * text field itself. See fileRtiService.ts's header.
  */
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { generateJourneyRequest } from "@/lib/services/requestService";
+import { generateReferenceQuestions, FileRtiNotFoundError } from "@/lib/services/fileRtiService";
 import { AiServiceError, AiConfigurationError } from "@/lib/ai/client";
 import { checkRateLimit, getClientIp } from "@/lib/services/rateLimit";
 
 const BodySchema = z.object({
   journeyId: z.string().min(1),
-  matchId: z.string().min(1),
-  rawProblem: z.string().min(1).max(2000),
-  informationNeeds: z.array(z.string()).min(0),
-  authorityId: z.string().min(1),
 });
 
 export async function POST(request: Request) {
@@ -38,9 +37,12 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { requestId, request: generatedRequest } = await generateJourneyRequest(parsed.data);
-    return NextResponse.json({ requestId, request: generatedRequest });
+    const referenceQuestions = await generateReferenceQuestions(parsed.data.journeyId);
+    return NextResponse.json({ referenceQuestions });
   } catch (error) {
+    if (error instanceof FileRtiNotFoundError) {
+      return NextResponse.json({ error: error.message }, { status: 404 });
+    }
     if (error instanceof AiConfigurationError) {
       return NextResponse.json({ error: "Guidance isn't available right now. Please try again shortly." }, { status: 503 });
     }
