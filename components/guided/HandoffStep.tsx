@@ -1,152 +1,66 @@
 "use client";
 
-import type { Dispatch } from "react";
-import { OfficialSourceCard, AIRecommendationCard } from "@/components/ui";
-import { guidedCopy } from "@/lib/content/guided-copy";
-import type { JourneyState, JourneyAction } from "./types";
+import { useRouter } from "next/navigation";
+import { OfficialSourceCard } from "@/components/ui";
+import { getAuthorityById } from "@/lib/authorities/search";
+import { getDocumentChecklist } from "@/lib/content/document-checklists";
+import type { JourneyState } from "./types";
 
 /**
- * Pure display + two optional preview actions — does NOT create the
- * submission itself (DraftAndCheckStep already did that before
- * transitioning here). This is the real screen replacing the temporary
- * bridge block that was in GuidedJourney.tsx directly.
+ * Rewritten for Round 2 — pure read-only recap. No editing, no
+ * question drafting, no submission object (Guided no longer creates
+ * one — that happens in /file-rti). The only action here is the
+ * redirect: server-side, /file-rti reads journeys.rawProblem and
+ * authorityMatches.selectedAuthorityId by journeyId, so no problem
+ * text or authority ever travels in a query string.
  *
- * ASSUMPTION FLAGGED: I don't have your existing
- * app/api/guided/status/route.ts or app/api/guided/analyze-response/route.ts
- * — the README says both are "implemented and verified" and I haven't
- * touched lib/ai/statusInterpreter.ts, responseAnalyzer.ts, nextAction.ts,
- * or responseService.ts's recordStatus/processOfficialResponse, so they
- * should still work as originally built. But I'm guessing the exact
- * request body shape below from responseService.ts's function
- * signatures, not from the routes themselves. If the actual routes use
- * different field names or response envelopes, send them and I'll
- * correct this file — it's an easy, isolated fix if so.
- *
- * The synthetic status/response values below are fixed demo content
- * (same scenario the old component used) since there's no real portal
- * to poll — this is a preview of what the AI layer WOULD produce for
- * an official status/response, not a claim that one was received.
+ * Document checklist is static/deterministic (lib/content/document-
+ * checklists.ts) — no AI call sits on the critical path right before
+ * a citizen commits to filing.
  */
-export function HandoffStep({
-  state,
-  dispatch,
-}: {
-  state: JourneyState;
-  dispatch: Dispatch<JourneyAction>;
-}) {
-  if (!state.submission) return null;
+export function HandoffStep({ state }: { state: JourneyState }) {
+  const router = useRouter();
+  if (!state.selectedAuthority || !state.journeyId) return null;
 
-  async function explainStatus() {
-    if (!state.submission) return;
-    try {
-      const response = await fetch("/api/guided/status", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          submissionId: state.submission.submissionId,
-          officialStatus: "transferred",
-          officialStatusRaw: "REQUEST TRANSFERRED TO OTHER PUBLIC AUTHORITY",
-        }),
-      });
-      const json = await response.json();
-      if (response.ok && json.interpretation) {
-        dispatch({
-          type: "STATUS_EXPLAINED",
-          explanation: json.interpretation.explanation,
-          whatToDoNow: json.interpretation.whatToDoNow,
-        });
-      }
-    } catch {
-      // Preview action — a failure here doesn't block filing, so this
-      // stays silent rather than surfacing a stage-blocking error for
-      // an optional extra.
-    }
-  }
-
-  async function analyzeResponsePreview() {
-    if (!state.submission) return;
-    try {
-      const response = await fetch("/api/guided/analyze-response", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          submissionId: state.submission.submissionId,
-          questions: state.questions,
-          responseText:
-            "Your application is currently under police verification. No further records are available at this time.",
-        }),
-      });
-      const json = await response.json();
-      if (response.ok && json.analysis && json.nextAction) {
-        dispatch({
-          type: "RESPONSE_ANALYZED",
-          overallAssessment: json.analysis.overallAssessment,
-          perQuestion: json.analysis.perQuestion,
-          nextActionExplanation: json.nextAction.explanation,
-        });
-      }
-    } catch {
-      // Same reasoning as explainStatus — optional preview, fails quietly.
-    }
-  }
+  const authority = getAuthorityById(state.selectedAuthority.authorityId);
+  const checklist = getDocumentChecklist(state.selectedAuthority.authorityId);
 
   return (
     <section className="space-y-5">
-      <h2 className="text-lg font-semibold text-slate-950">{guidedCopy.handoff.heading}</h2>
+      <h2 className="text-lg font-semibold text-[color:var(--color-ink)]">You&apos;re about to file an RTI</h2>
 
       <OfficialSourceCard>
-        <p className="font-semibold text-slate-950">{guidedCopy.handoff.demoNoticeHeading}</p>
-        <p className="mt-2">{guidedCopy.handoff.demoNoticeBody}</p>
-        <p className="mt-3">
-          <span className="font-semibold">{guidedCopy.handoff.registrationLabel}: </span>
-          {state.submission.registrationNumber}
-        </p>
+        <p className="font-semibold text-[color:var(--color-ink)]">Your concern</p>
+        <p className="mt-1">{state.rawProblem}</p>
       </OfficialSourceCard>
 
-      <a
-        href="https://rtionline.gov.in/"
-        target="_blank"
-        rel="noreferrer"
-        className="inline-block rounded-lg bg-slate-900 px-5 py-3 font-semibold text-white"
+      <OfficialSourceCard>
+        <p className="font-semibold text-[color:var(--color-ink)]">Selected office</p>
+        <p className="mt-1">{authority?.name ?? state.selectedAuthority.authorityId}</p>
+        <p className="mt-1 text-[color:var(--color-ink-faint)]">{authority?.ministry}</p>
+      </OfficialSourceCard>
+
+      <OfficialSourceCard>
+        <p className="font-semibold text-[color:var(--color-ink)]">You may want to have ready</p>
+        <ul className="mt-2 list-disc space-y-1.5 pl-5">
+          {checklist.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      </OfficialSourceCard>
+
+      <p className="text-sm text-[color:var(--color-ink-soft)]">
+        Nothing has been filed yet. The next step takes you to the filing form, where you&apos;ll sign in and write
+        your own request in your own words — we don&apos;t write it for you.
+      </p>
+
+      <button
+        type="button"
+        onClick={() => router.push(`/file-rti?journeyId=${encodeURIComponent(state.journeyId!)}`)}
+        className="rounded-full bg-[color:var(--color-navy)] px-6 py-3 font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)]"
       >
-        {guidedCopy.handoff.officialCta}
-      </a>
-
-      <div className="flex flex-wrap gap-3 pt-2">
-        <button
-          type="button"
-          onClick={explainStatus}
-          disabled={Boolean(state.statusExplanation)}
-          className="rounded-lg border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800 disabled:opacity-60"
-        >
-          {state.statusExplanation ? "Status explained below" : guidedCopy.handoff.optionalStatusCta}
-        </button>
-        <button
-          type="button"
-          onClick={analyzeResponsePreview}
-          disabled={Boolean(state.responseAnalysis)}
-          className="rounded-lg border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800 disabled:opacity-60"
-        >
-          {state.responseAnalysis ? "Response analyzed below" : guidedCopy.handoff.optionalResponseCta}
-        </button>
-      </div>
-
-      {(state.statusExplanation || state.responseAnalysis) && (
-        <button
-          type="button"
-          onClick={() => dispatch({ type: "GO_TO_STAGE", stage: "status_response" })}
-          className="rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white"
-        >
-          View details
-        </button>
-      )}
-
-      <AIRecommendationCard>
-        <p>
-          For an actual filing, use the official RTI Online portal above. Keep your reference number to
-          track the application and understand any response you receive.
-        </p>
-      </AIRecommendationCard>
+        Continue to file
+      </button>
     </section>
   );
 }
