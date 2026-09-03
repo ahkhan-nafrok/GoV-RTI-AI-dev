@@ -1,20 +1,15 @@
 /**
  * POST /api/guided/suitability
  *
- * CHANGED: now catches PiiRejectedError explicitly and returns a 400
- * with the specific, actionable message — previously assertNoPii's
- * plain Error fell through every instanceof check here and hit the
- * final `throw error`, which Next's default handler turns into a
- * contextless 500 that IntakeStep can't parse into its expected
- * {error: string} shape.
- *
- * CHANGED: checkRateLimit now scoped to this route ("suitability")
- * instead of a shared global IP budget — see lib/services/rateLimit.ts.
+ * FIXED (this revision): passes through the real rtiApplicable value
+ * startJourney() now returns, instead of hardcoding `true` on every
+ * success response. See lib/services/requestService.ts's header for
+ * why that was silently killing the grievance-redirect branch.
  */
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { startJourney, RtiNotApplicableError } from "@/lib/services/requestService";
+import { startJourney } from "@/lib/services/requestService";
 import { AiServiceError, AiConfigurationError } from "@/lib/ai/client";
 import { PiiRejectedError } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/services/rateLimit";
@@ -36,19 +31,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { journeyId, suitability } = await startJourney(parsed.data.rawProblem);
-    return NextResponse.json({ journeyId, suitability, rtiApplicable: true });
+    const { journeyId, suitability, rtiApplicable } = await startJourney(parsed.data.rawProblem);
+    return NextResponse.json({ journeyId, suitability, rtiApplicable });
   } catch (error) {
-    if (error instanceof RtiNotApplicableError) {
-      // Not a failure — a valid, expected product state (Rule 4). The
-      // journey row is already persisted; the client stops advancing
-      // and renders the grievance-redirect or not-applicable screen.
-      return NextResponse.json({
-        journeyId: error.journeyId,
-        suitability: error.suitability,
-        rtiApplicable: false,
-      });
-    }
     if (error instanceof PiiRejectedError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
