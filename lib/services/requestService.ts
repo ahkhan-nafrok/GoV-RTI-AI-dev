@@ -19,6 +19,17 @@
  * now rather than deleted, since app/api/guided/suitability/route.ts
  * still has a (now dead) catch branch for it. Safe to remove both in
  * a later pass; not a build-breaker to leave as-is.
+ *
+ * FIXED (this revision): findAuthority() built its AuthorityMatchResult
+ * without the required top-level `source` field — AuthorityMatchResult
+ * in lib/validation/schema.ts requires candidates, noConfidentMatch,
+ * AND source: "ai_recommendation" on the object itself (separate from
+ * each candidate's own per-item source field). This result genuinely
+ * is AI-generated — it comes directly from matchAuthority() — so
+ * "ai_recommendation" is the correct, non-workaround value here,
+ * unlike the RequestQuestion.source loose-fit case elsewhere in the
+ * codebase (see fileRtiService.ts / expressService.ts for that
+ * distinction).
  */
 
 import { nanoid } from "nanoid";
@@ -101,6 +112,7 @@ export async function findAuthority(args: {
   const result: AuthorityMatchResult = {
     candidates: validCandidates,
     noConfidentMatch: rawResult.noConfidentMatch || validCandidates.length === 0,
+    source: "ai_recommendation",
   };
 
   const matchId = nanoid();
