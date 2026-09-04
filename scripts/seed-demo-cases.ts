@@ -23,16 +23,20 @@
  * (case-status route uses live calls deliberately, since it's a
  * one-at-a-time page, not a 10-row list).
  *
- * TABLE BOOTSTRAP: creates tables directly via CREATE TABLE IF NOT
- * EXISTS before seeding. This makes the script self-sufficient against
- * a fresh/empty Turso database — no dependency on `drizzle-kit push`
- * having been run first, and no risk of push/seed silently targeting
- * different databases.
+ * TABLE BOOTSTRAP: delegates to lib/db/ensure-schema.ts's ensureSchema()
+ * instead of hand-rolling its own CREATE TABLE block. FIX: the old
+ * inline version here only knew the pre-Round-2 shape (no `citizens`
+ * table, no `submissions.citizen_id`, express_journeys missing six
+ * columns) and silently drifted from schema.ts, which broke both
+ * seeding and the live app (login, Express filing, /file-rti submit
+ * all write to columns that physically didn't exist in local.db). See
+ * ensure-schema.ts's header for the full story.
  */
 import { config } from "dotenv";
 config({ path: ".env.local" });
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { ensureSchema } from "@/lib/db/ensure-schema";
 import { journeys, submissions, statusEvents, officialResponses } from "@/lib/db/schema";
 import type { RequestQuestion, StatusCode } from "@/lib/validation/schema";
 import { interpretStatus } from "@/lib/ai/statusInterpreter";
@@ -43,13 +47,6 @@ function daysAgo(n: number): Date {
   return new Date(Date.now() - n * 24 * 60 * 60 * 1000);
 }
 
-// FIX: RequestQuestion requires preservesUserIntent + source (see
-// lib/validation/schema.ts) — this helper previously only set
-// seeksRecordedInformation, which is why tsc flagged every call site
-// using it. Same loose-fit pattern as fileRtiService.ts /
-// expressService.ts: these are seed-authored questions, not literally
-// AI-generated, but RequestQuestion has no "seed_authored" variant, so
-// "ai_recommendation" is the correct type-fit value here.
 function q(id: string, text: string): RequestQuestion {
   return {
     id,
@@ -61,7 +58,7 @@ function q(id: string, text: string): RequestQuestion {
 }
 
 type Scenario = {
-  id: string; // used as both journeyId and submissionId suffix
+  id: string;
   regNo: string;
   authorityId: string;
   rawProblem: string;
@@ -82,7 +79,6 @@ const SCENARIOS: Scenario[] = [
       q("q2", "Provide the date on which police verification, if required, was initiated."),
     ],
     submittedDaysAgo: 2,
-    // No status event yet — genuinely "just submitted".
   },
   {
     id: "02",
@@ -111,7 +107,11 @@ const SCENARIOS: Scenario[] = [
   {
     id: "04",
     regNo: "DOPTR/E/2026/10104",
-    authorityId: "cbse-scholarship",
+    // FIX (N3): was "cbse-scholarship", which doesn't exist in
+    // lib/authorities/authorities.ts. The real id for this scenario
+    // (Ministry of Education scholarship disbursal) is
+    // "education-scholarships".
+    authorityId: "education-scholarships",
     rawProblem: "My scholarship has not been paid and I want to understand why.",
     questions: [
       q("q1", "Provide the current status of my scholarship application."),
@@ -194,8 +194,6 @@ const SCENARIOS: Scenario[] = [
       q("q2", "Provide the transaction record showing the refund initiation, if any."),
     ],
     submittedDaysAgo: 38,
-    // No status event, no response — deliberately left unresolved so
-    // the deadline math alone classifies this as overdue.
   },
   {
     id: "09",
@@ -218,7 +216,8 @@ const SCENARIOS: Scenario[] = [
   {
     id: "10",
     regNo: "DOPTR/E/2026/10110",
-    authorityId: "cbse-scholarship",
+    // FIX (N3): same phantom id as scenario 04 — corrected.
+    authorityId: "education-scholarships",
     rawProblem: "I want details of the vendor payment process for a scholarship disbursal delay.",
     questions: [
       q("q1", "Provide the name and payment details of the vendor handling scholarship disbursal."),
@@ -236,76 +235,9 @@ const SCENARIOS: Scenario[] = [
   },
 ];
 
-async function ensureTables() {
-  await db.run(`CREATE TABLE IF NOT EXISTS journeys (
-    id TEXT PRIMARY KEY,
-    raw_problem TEXT NOT NULL,
-    suitability_json TEXT,
-    created_at INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL
-  )`);
-
-  await db.run(`CREATE TABLE IF NOT EXISTS authority_matches (
-    id TEXT PRIMARY KEY,
-    journey_id TEXT REFERENCES journeys(id),
-    match_result_json TEXT NOT NULL,
-    selected_authority_id TEXT,
-    created_at INTEGER NOT NULL
-  )`);
-
-  await db.run(`CREATE TABLE IF NOT EXISTS generated_requests (
-    id TEXT PRIMARY KEY,
-    journey_id TEXT REFERENCES journeys(id),
-    request_json TEXT NOT NULL,
-    validation_json TEXT,
-    created_at INTEGER NOT NULL
-  )`);
-
-  await db.run(`CREATE TABLE IF NOT EXISTS submissions (
-    id TEXT PRIMARY KEY,
-    journey_id TEXT REFERENCES journeys(id),
-    authority_id TEXT NOT NULL,
-    questions_json TEXT NOT NULL,
-    registration_number TEXT NOT NULL,
-    simulated INTEGER NOT NULL DEFAULT 1,
-    submitted_at INTEGER NOT NULL
-  )`);
-
-  await db.run(`CREATE TABLE IF NOT EXISTS status_events (
-    id TEXT PRIMARY KEY,
-    submission_id TEXT NOT NULL REFERENCES submissions(id),
-    official_status TEXT NOT NULL,
-    official_status_raw TEXT NOT NULL,
-    interpretation_json TEXT,
-    occurred_at INTEGER NOT NULL
-  )`);
-
-  await db.run(`CREATE TABLE IF NOT EXISTS official_responses (
-    id TEXT PRIMARY KEY,
-    submission_id TEXT NOT NULL REFERENCES submissions(id),
-    raw_text TEXT NOT NULL,
-    analysis_json TEXT,
-    next_action_json TEXT,
-    received_at INTEGER NOT NULL
-  )`);
-
-  await db.run(`CREATE TABLE IF NOT EXISTS express_journeys (
-    id TEXT PRIMARY KEY,
-    authority_id TEXT NOT NULL,
-    questions_json TEXT NOT NULL,
-    stage TEXT NOT NULL DEFAULT 'draft',
-    authority_fit_json TEXT,
-    overridden INTEGER NOT NULL DEFAULT 0,
-    registration_number TEXT,
-    created_at INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL,
-    submitted_at INTEGER
-  )`);
-}
-
 async function main() {
-  await ensureTables();
-  console.log("Tables ensured.\n");
+  await ensureSchema();
+  console.log("Schema ensured.\n");
 
   for (const s of SCENARIOS) {
     const journeyId = `demo-journey-${s.id}`;
@@ -313,7 +245,6 @@ async function main() {
     const statusId = `demo-status-${s.id}`;
     const responseId = `demo-response-${s.id}`;
 
-    // Idempotent — delete any prior rows for this demo case first.
     await db.delete(officialResponses).where(eq(officialResponses.submissionId, submissionId));
     await db.delete(statusEvents).where(eq(statusEvents.submissionId, submissionId));
     await db.delete(submissions).where(eq(submissions.id, submissionId));
@@ -343,12 +274,6 @@ async function main() {
       submittedAt: daysAgo(s.submittedDaysAgo),
     });
 
-    // Cache the AI status explanation ONLY for open cases with a
-    // status but no response yet — matches the branch in
-    // /api/case-status where a live interpretStatus() call fires.
-    // Cases with no status event ("just submitted") and cases that
-    // are overdue-with-no-response are both handled deterministically
-    // in code, never by a model, so nothing to cache for those.
     let interpretationJson: string | null = null;
     if (s.status && !s.response) {
       const interpretation = await interpretStatus(s.status.raw);
@@ -366,9 +291,6 @@ async function main() {
       });
     }
 
-    // Cache the per-question analysis + recommended next action for
-    // any case with a real response. Generated once here, read by
-    // View History's list without any live model call.
     let analysisJson: string | null = null;
     let nextActionJson: string | null = null;
     if (s.response) {
