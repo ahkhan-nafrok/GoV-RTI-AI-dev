@@ -1,9 +1,14 @@
 /**
  * GET /api/case-history
  *
- * Read-only list of every seeded case — the "everything I've filed"
- * view, matching how the real portal separates View History (full
- * list, OTP-gated by identity) from View Status (single lookup).
+ * FIX (real gap, not in AUDIT.md): this route previously had no
+ * session check at all and called listAllCases() — every submission
+ * in the entire database, from every citizen who's ever used the
+ * demo, with zero identity boundary. Now requires a session (matching
+ * /submit-first-appeal and /file-rti's login-gating) and reads only
+ * this citizen's own filings plus the seeded demo cases via
+ * listCasesForCitizen() — see lib/services/caseLookupService.ts's
+ * header for the full reasoning.
  *
  * Deliberately does NOT call any lib/ai/* function: every summary
  * shown here was generated once at seed time and cached on
@@ -12,13 +17,12 @@
  * firing up to 10 live model calls per page load is the wrong shape —
  * unlike /api/case-status, which looks up exactly one case at a time
  * and can afford a live call. Only the deadline math here is computed
- * live, because it's cheap, deterministic, and needs to reflect "now"
- * (a case seeded as "12 of 30 days" yesterday should read "13 of 30"
- * today without re-seeding).
+ * live, because it's cheap, deterministic, and needs to reflect "now."
  */
 
 import { NextResponse } from "next/server";
-import { listAllCases, computeDeadlineInfo } from "@/lib/services/caseLookupService";
+import { getSession } from "@/lib/auth/session";
+import { listCasesForCitizen, computeDeadlineInfo } from "@/lib/services/caseLookupService";
 import { getAuthorityById } from "@/lib/authorities/search";
 import { checkRateLimit, getClientIp } from "@/lib/services/rateLimit";
 
@@ -28,7 +32,12 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Too many requests. Please wait a moment and try again." }, { status: 429 });
   }
 
-  const cases = await listAllCases();
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: "Please sign in to view your applications." }, { status: 401 });
+  }
+
+  const cases = await listCasesForCitizen(session.citizenId);
 
   const items = cases.map((c) => {
     const deadline = computeDeadlineInfo(c.submittedAt);
@@ -55,6 +64,7 @@ export async function GET(req: Request) {
       hasResponse: c.hasResponse,
       summary,
       nextAction: c.cachedNextAction?.explanation ?? null,
+      isDemo: c.isDemo,
     };
   });
 
