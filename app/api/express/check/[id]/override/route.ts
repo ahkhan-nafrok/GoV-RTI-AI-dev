@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit, getClientIp } from "@/lib/services/rateLimit";
 import { recordExpressOverride, ExpressNotFoundError, ExpressLockedError } from "@/lib/services/expressService";
 
-export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { allowed } = checkRateLimit(getClientIp(req.headers), "express-check-override");
+  if (!allowed) {
+    return NextResponse.json({ error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   const { id } = await params;
   try {
     const draft = await recordExpressOverride(id);
