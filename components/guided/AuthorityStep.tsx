@@ -8,7 +8,7 @@ import { AuthorityBrowser } from "./shared/AuthorityBrowser";
 import { getAuthorityById } from "@/lib/authorities/search";
 import type { JourneyState, JourneyAction } from "./types";
 import type { AuthorityCandidate, Authority } from "@/lib/validation/schema";
-import type { SVGProps, JSX } from "react";
+
 type AuthorityResponse =
   | { matchId: string; candidates: AuthorityCandidate[]; noConfidentMatch: boolean }
   | { error: string };
@@ -25,14 +25,6 @@ const CONFIDENCE_TONE: Record<AuthorityCandidate["confidence"], string> = {
   low: "bg-[color:var(--color-navy-soft)] text-[color:var(--color-ink-faint)]",
 };
 
-/**
- * Round 2 change: the manual AuthorityBrowser now renders unconditionally
- * below the AI result, at every confidence level — not only inside the
- * noConfidentMatch branch. Every path that confirms a selection now also
- * POSTs to /api/guided/select-authority to persist it immediately (see
- * requestService.ts's confirmAuthoritySelection) — this used to happen
- * as a side effect of request generation, which no longer exists here.
- */
 export function AuthorityStep({ state, dispatch }: { state: JourneyState; dispatch: Dispatch<JourneyAction> }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const fetchedRef = useRef(false);
@@ -191,7 +183,6 @@ export function AuthorityStep({ state, dispatch }: { state: JourneyState; dispat
         </>
       )}
 
-      {/* Always visible now — not gated behind noConfidentMatch. */}
       <AuthorityBrowser onSelect={confirmManualSelection} />
     </section>
   );
