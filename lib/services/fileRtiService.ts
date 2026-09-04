@@ -18,6 +18,23 @@
  * responseService.ts's submitJourney() and expressService.ts's
  * submitExpressDraft() — a double-click or retry returns the existing
  * filing instead of minting a second registration number.
+ *
+ * NOTE on RequestQuestion.seeksRecordedInformation/preservesUserIntent/
+ * source below: these three fields exist on RequestQuestion to support
+ * Call 3's AI-generated questions (requestGenerator.ts) and are typed
+ * as a hardcoded literal ("ai_recommendation") for source — there is no
+ * "citizen_authored" variant in the schema today. Setting them true/
+ * "ai_recommendation" here is a loose type-fit for storage only, NOT a
+ * claim that the citizen's own applicationText was AI-generated. This
+ * is the exact same acknowledged inconsistency lib/services/
+ * expressService.ts's finalizeExpressFiling() carries for the same
+ * reason — see that file's inline comment. If this ever needs to be
+ * correct (e.g. an audit trail reads `source` to distinguish authorship),
+ * RequestQuestion's source field needs a real "citizen_authored" enum
+ * value added in lib/validation/schema.ts, and that change must be
+ * checked against every AI-facing schema that embeds RequestQuestion
+ * under strict JSON-schema mode (see lib/ai/requestGenerator.ts) before
+ * shipping it — not done as a drive-by here.
  */
 
 import { nanoid } from "nanoid";
@@ -99,7 +116,13 @@ export async function generateReferenceQuestions(journeyId: string): Promise<str
 /** Advisory only — flags issues in what the citizen already wrote. Never blocks or rewrites. */
 export async function checkApplicationText(applicationText: string): Promise<AiRequestCheck> {
   const wrapped: RequestQuestion[] = [
-    { id: "application", text: applicationText, seeksRecordedInformation: true },
+    {
+      id: "application",
+      text: applicationText,
+      seeksRecordedInformation: true,
+      preservesUserIntent: true,
+      source: "ai_recommendation",
+    },
   ];
   return checkRequestQuality(wrapped);
 }
@@ -149,7 +172,13 @@ export async function submitFiling(args: {
   const now = new Date();
 
   const questions: RequestQuestion[] = [
-    { id: "application", text: args.applicationText, seeksRecordedInformation: true },
+    {
+      id: "application",
+      text: args.applicationText,
+      seeksRecordedInformation: true,
+      preservesUserIntent: true,
+      source: "ai_recommendation",
+    },
   ];
 
   await db.insert(submissions).values({
