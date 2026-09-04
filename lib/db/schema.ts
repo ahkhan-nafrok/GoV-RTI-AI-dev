@@ -1,26 +1,15 @@
 /**
  * Drizzle table definitions.
  *
- * THIS REVISION: expressJourneys gains the columns needed to make an
- * Express filing a REAL, appealable filing instead of a parallel demo
- * record that First Appeal can never see:
- *   - citizenId          — set only at finalize time, same discipline
- *                           as submissions.citizenId (never before).
- *   - applicantName /
- *     applicantAddress    — collected in the new Express "file" step,
- *                           independent of the citizens table (same
- *                           pattern as the First Appeal form's own
- *                           name/address fields).
- *   - isBpl               — drives fee/payment skip, same as Official.
- *   - fileNamesJson        — demo-only attachment names, never uploaded.
- *   - submissionId         — set once finalizeExpressFiling() actually
- *                           writes the row into `submissions`. This is
- *                           what makes finalize idempotent AND what
- *                           makes an Express filing show up in
- *                           listFilingsForCitizen() for First Appeal —
- *                           without this, Express filings live only in
- *                           expressJourneys and are permanently
- *                           invisible to the appeal gate.
+ * THIS REVISION: added `appeals` — closes the real P2 gap. The
+ * appeal-gate rewrite (appealLookupService.ts's findFilingByRegNo /
+ * listFilingsForCitizen) made choosing WHICH RTI filing to appeal real
+ * and DB-backed, but the appeal itself — the text, BPL flag, attachment
+ * name — was still never persisted anywhere; the confirmation page
+ * just called Math.random() for a registration number on every mount.
+ * `appeals` is where the actual appeal now lives, one row per
+ * (submissionId, citizenId) pair — see appealLookupService.ts's
+ * submitAppeal().
  */
 
 import { sqliteTable, text, integer, uniqueIndex } from "drizzle-orm/sqlite-core";
@@ -121,4 +110,25 @@ export const expressJourneys = sqliteTable("express_journeys", {
   createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
   submittedAt: integer("submitted_at", { mode: "timestamp" }),
+});
+
+/**
+ * FIX (P2 / AUDIT.md): the real record of a First Appeal. One row per
+ * (submissionId, citizenId) — see appealLookupService.ts's
+ * submitAppeal() for the idempotency/ownership rules enforced on
+ * insert. submissionId points at the underlying RTI filing being
+ * appealed (must belong to citizenId — checked at write time, not just
+ * trusted from the client).
+ */
+export const appeals = sqliteTable("appeals", {
+  id: text("id").primaryKey(),
+  submissionId: text("submission_id").notNull().references(() => submissions.id),
+  citizenId: text("citizen_id").notNull().references(() => citizens.id),
+  applicantName: text("applicant_name").notNull(),
+  applicantAddress: text("applicant_address").notNull(),
+  isBpl: integer("is_bpl", { mode: "boolean" }).notNull().default(false),
+  appealText: text("appeal_text").notNull(),
+  fileName: text("file_name"),
+  registrationNumber: text("registration_number").notNull(),
+  submittedAt: integer("submitted_at", { mode: "timestamp" }).notNull(),
 });
