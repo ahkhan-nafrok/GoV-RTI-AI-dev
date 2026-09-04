@@ -43,8 +43,21 @@ function daysAgo(n: number): Date {
   return new Date(Date.now() - n * 24 * 60 * 60 * 1000);
 }
 
+// FIX: RequestQuestion requires preservesUserIntent + source (see
+// lib/validation/schema.ts) — this helper previously only set
+// seeksRecordedInformation, which is why tsc flagged every call site
+// using it. Same loose-fit pattern as fileRtiService.ts /
+// expressService.ts: these are seed-authored questions, not literally
+// AI-generated, but RequestQuestion has no "seed_authored" variant, so
+// "ai_recommendation" is the correct type-fit value here.
 function q(id: string, text: string): RequestQuestion {
-  return { id, text, seeksRecordedInformation: true };
+  return {
+    id,
+    text,
+    seeksRecordedInformation: true,
+    preservesUserIntent: true,
+    source: "ai_recommendation",
+  };
 }
 
 type Scenario = {
