@@ -140,7 +140,21 @@ export function clearResumeHint() {
   }
 }
 
-/** Same "never render a stage without its data" guarantee as before, updated for the new 4-stage shape. */
+/**
+ * FIX (P1 / AUDIT.md): the "authority" branch previously also required
+ * state.rtiApplicable to be true. That check was redundant AND wrong —
+ * both the normal path (Assessment's "Let's file RTI") and the override
+ * path (Assessment's "Still file RTI") already made their decision
+ * before dispatching CONTINUE_TO_AUTHORITY; the dispatch itself is the
+ * authorization. rtiApplicable stays false forever on an overridden
+ * not-applicable verdict (correctly — the underlying verdict didn't
+ * change), so re-checking it here meant isStageRenderable returned
+ * false the instant the citizen used the app's own explicit override
+ * button, and GuidedJourney's effect wiped the entire journey back to
+ * a blank Intake with no explanation. The two real preconditions for
+ * rendering "authority" are just: we have a suitability result, and we
+ * have a journeyId to act against. Both are still enforced below.
+ */
 export function isStageRenderable(state: JourneyState): boolean {
   switch (state.stage) {
     case "intake":
@@ -148,7 +162,7 @@ export function isStageRenderable(state: JourneyState): boolean {
     case "assessment":
       return state.suitability !== null;
     case "authority":
-      return state.suitability !== null && state.journeyId !== null && state.rtiApplicable;
+      return state.suitability !== null && state.journeyId !== null;
     case "handoff":
       return state.selectedAuthority !== null && state.journeyId !== null;
     default:
