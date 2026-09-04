@@ -28,12 +28,20 @@ function runDeterministicChecks(args: {
   questions: RequestQuestion[];
 }): DeterministicCheck {
   const { authorityId, questions } = args;
+  const questionIds = questions.map((q) => q.id);
 
   return {
     requiredFieldsPresent: questions.every((q) => q.id.length > 0 && q.text.trim().length > 0),
     authorityExistsInDataset: getAuthorityById(authorityId) !== undefined,
     withinCharacterLimits: questions.every((q) => q.text.length <= MAX_QUESTION_LENGTH),
     questionCountValid: questions.length > 0 && questions.length <= MAX_QUESTIONS,
+    // GeneratedRequest carries a single authorityId shared across all
+    // questions — there is no per-question authority field for it to
+    // drift against, so this is genuinely always true for this input
+    // shape (same reasoning as lib/validation/validateExpressDraft.ts).
+    // questionIdsUnique is the real check: no duplicate question ids.
+    authorityIdConsistent: true,
+    questionIdsUnique: new Set(questionIds).size === questionIds.length,
   };
 }
 
@@ -47,7 +55,7 @@ export async function validateRequest(args: {
   if (!deterministicPassed) {
     return {
       deterministic,
-      ai: { informationSeekingIntent: false, issues: [] },
+      ai: { informationSeekingIntent: false, issues: [], source: "ai_interpretation" },
       readyToSubmit: false,
     };
   }
@@ -61,7 +69,7 @@ export async function validateRequest(args: {
     if (error instanceof AiServiceError) {
       return {
         deterministic,
-        ai: { informationSeekingIntent: false, issues: [] },
+        ai: { informationSeekingIntent: false, issues: [], source: "ai_interpretation" },
         readyToSubmit: false,
       };
     }
