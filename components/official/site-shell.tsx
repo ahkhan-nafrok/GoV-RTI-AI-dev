@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 const NAV_LINKS = [
@@ -31,36 +32,61 @@ function ChakraMark({ className }: { className?: string }) {
 }
 
 /**
- * Judge-only shortcut. Skips the RTI Request Registration No. + email +
- * captcha gate (app/(official)/submit-first-appeal/page.tsx) and drops
- * straight into the appeal form — what a judge evaluating the demo
- * actually wants to see, not a fake captcha to solve first.
+ * Judge-only shortcut. Skips the RTI Request Registration No. gate
+ * (app/(official)/submit-first-appeal/page.tsx) and drops straight
+ * into the appeal form.
  *
- * Sets the same sessionStorage key the real gate form sets on submit
- * ("rti-appeal-gate"), with placeholder values, so
- * submit-first-appeal/form/page.tsx's existing guard (redirects back to
- * the gate if this key is missing) is satisfied exactly the way it
- * already expects. No changes needed to the gate or form pages.
+ * FIX: previously set sessionStorage's "rti-appeal-gate" with a fake
+ * regNo and NO submissionId — harmless while the appeal confirmation
+ * page just called Math.random() and wrote nothing to the DB, but a
+ * real problem now that appeal submission is real (P2 fix,
+ * appealLookupService.ts's submitAppeal() requires a submissionId that
+ * actually belongs to the signed-in citizen). This now fetches the
+ * citizen's real filings via /api/appeal/my-filings and uses the most
+ * recent one — same data the normal (non-skip) gate flow already
+ * shows as a pick-list. If not signed in, redirects to login first. If
+ * signed in but no filings exist yet, sends the judge to file one
+ * first rather than dead-ending on a submit that can never succeed.
  */
 function JudgeSkipButton() {
   const router = useRouter();
+  const [loading, setLoading] = useState(false);
 
-  function skip() {
-    sessionStorage.setItem(
-      "rti-appeal-gate",
-      JSON.stringify({ regNo: "DOPTR/E/2026/00123", email: "judge@example.com" })
-    );
-    router.push("/submit-first-appeal/form");
+  async function skip() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/appeal/my-filings");
+      if (res.status === 401) {
+        router.push(`/login?returnTo=${encodeURIComponent("/submit-first-appeal")}`);
+        return;
+      }
+      const json = await res.json();
+      const filing = json.filings?.[0];
+      if (!filing) {
+        // No real RTI filing to appeal against yet — send to file one
+        // instead of setting up a gate that can never submit.
+        router.push("/submit-request");
+        return;
+      }
+      sessionStorage.setItem(
+        "rti-appeal-gate",
+        JSON.stringify({ regNo: filing.registrationNumber, submissionId: filing.submissionId }),
+      );
+      router.push("/submit-first-appeal/form");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
     <button
       type="button"
       onClick={skip}
-      title="Skip the registration/email/captcha gate and go straight to the appeal form"
-      className="rounded-full border border-[color:var(--color-saffron)] bg-[color:var(--color-saffron-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[color:var(--color-saffron)] transition-colors hover:bg-[color:var(--color-saffron)] hover:text-white"
+      disabled={loading}
+      title="Skip the registration gate and go straight to the appeal form, using your most recent RTI filing"
+      className="rounded-full border border-[color:var(--color-saffron)] bg-[color:var(--color-saffron-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[color:var(--color-saffron)] transition-colors hover:bg-[color:var(--color-saffron)] hover:text-white disabled:opacity-60"
     >
-      Judges: Skip to form →
+      {loading ? "Finding your filing…" : "Judges: Skip to form →"}
     </button>
   );
 }
@@ -105,7 +131,14 @@ export function OfficialSiteShell({ children }: { children: ReactNode }) {
             </p>
           </div>
           <div className="ml-auto hidden text-right text-xs text-white/70 sm:block">
-            <a href="/public-authorities" className="underline underline-offset-2 hover:text-white">
+            {/* FIX (P7 / AUDIT.md): /public-authorities never existed
+                in the route tree — this always 404'd. */}
+            <a
+              href="https://rtionline.gov.in/"
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-2 hover:text-white"
+            >
               Public Authorities Available
             </a>
           </div>
@@ -142,7 +175,15 @@ export function OfficialSiteShell({ children }: { children: ReactNode }) {
           <span aria-hidden>|</span>
           <a href="https://india.gov.in" className="underline underline-offset-2 hover:text-white">National Portal of India</a>
           <span aria-hidden>|</span>
-          <a href="/second-appeal" className="underline underline-offset-2 hover:text-white">Complaint &amp; Second Appeal to CIC</a>
+          {/* FIX (P7 / AUDIT.md): /second-appeal never existed either. */}
+          <a
+            href="https://rtionline.gov.in/"
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-2 hover:text-white"
+          >
+            Complaint &amp; Second Appeal to CIC
+          </a>
           <span aria-hidden>|</span>
           <a href="/faq" className="underline underline-offset-2 hover:text-white">FAQ</a>
           <span aria-hidden>|</span>
