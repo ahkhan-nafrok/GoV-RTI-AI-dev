@@ -23,9 +23,24 @@
  * per-case read it was missing. Keyed by submissionId (not
  * registrationNumber) because that's how View History actually links
  * to this page.
+ *
+ * ADDED (this revision): listCasesForCitizen() — FIX for a real gap.
+ * listAllCases() (kept below, now unused by any route but left in
+ * place rather than deleted) returns EVERY submission in the database
+ * with no scoping at all — every citizen's real filings, mixed
+ * together, visible to anyone who could reach the route. There was no
+ * identity boundary here at all, unlike appealLookupService.ts's
+ * listFilingsForCitizen(), which correctly scopes to one citizen.
+ * listCasesForCitizen(citizenId) returns that citizen's own filings
+ * (citizenId matches) UNION the seeded demo cases (citizenId IS NULL,
+ * since scripts/seed-demo-cases.ts never sets one) — each row tagged
+ * with isDemo so the UI can badge demo rows distinctly from the
+ * citizen's own real filings. See app/api/case-history/route.ts and
+ * app/view-history/page.tsx for the session gate that now sits in
+ * front of this.
  */
 
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, isNull, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { submissions, statusEvents, officialResponses } from "@/lib/db/schema";
 import type { RequestQuestion, StatusCode } from "@/lib/validation/schema";
@@ -192,9 +207,7 @@ export type CaseSummary = {
   cachedNextAction: CachedNextAction | null;
 };
 
-export async function listAllCases(): Promise<CaseSummary[]> {
-  const rows = await db.select().from(submissions).orderBy(desc(submissions.submittedAt));
-
+async function summarizeRows(rows: (typeof submissions.$inferSelect)[]): Promise<CaseSummary[]> {
   return Promise.all(
     rows.map(async (submission) => {
       const [latestStatus] = await db
@@ -229,4 +242,38 @@ export async function listAllCases(): Promise<CaseSummary[]> {
       };
     }),
   );
+}
+
+/**
+ * UNSCOPED — returns every submission in the database. No longer used
+ * by any route as of this revision (see listCasesForCitizen below).
+ * Left in place rather than deleted in case an admin/debug view ever
+ * wants an unfiltered read; do not wire this to any citizen-facing
+ * route without adding a scope check first.
+ */
+export async function listAllCases(): Promise<CaseSummary[]> {
+  const rows = await db.select().from(submissions).orderBy(desc(submissions.submittedAt));
+  return summarizeRows(rows);
+}
+
+export type CaseSummaryWithDemo = CaseSummary & { isDemo: boolean };
+
+/**
+ * FIX: the actual identity boundary View History was missing. Returns
+ * this citizen's own filings (submissions.citizenId === citizenId)
+ * plus the seeded demo cases (citizenId IS NULL — scripts/seed-demo-
+ * cases.ts never sets one), so the judge-facing demo variety stays
+ * visible without ever exposing another real citizen's filings.
+ * isDemo lets the UI badge the seeded rows distinctly from the
+ * citizen's own real ones.
+ */
+export async function listCasesForCitizen(citizenId: string): Promise<CaseSummaryWithDemo[]> {
+  const rows = await db
+    .select()
+    .from(submissions)
+    .where(or(eq(submissions.citizenId, citizenId), isNull(submissions.citizenId)))
+    .orderBy(desc(submissions.submittedAt));
+
+  const summaries = await summarizeRows(rows);
+  return summaries.map((summary, i) => ({ ...summary, isDemo: rows[i].citizenId === null }));
 }
