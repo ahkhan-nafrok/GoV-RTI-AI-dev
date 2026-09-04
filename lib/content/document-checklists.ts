@@ -23,7 +23,10 @@ export const documentChecklists: Record<string, string[]> = {
     "Claim ID or acknowledgement number, if received",
     "Date the claim was submitted",
   ],
-  "cbse-scholarship": [
+  // FIX (N3): was "cbse-scholarship", which doesn't exist in
+  // lib/authorities/authorities.ts — the real id for the Ministry of
+  // Education's Scholarship Division is "education-scholarships".
+  "education-scholarships": [
     "Scholarship application ID",
     "Academic year the scholarship was applied for",
     "Bank account details used for disbursal, if relevant to your ask",
