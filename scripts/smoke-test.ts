@@ -83,7 +83,22 @@ async function main() {
     JSON.stringify(
       await processOfficialResponse({
         submissionId: filing.submissionId,
-        questions: [{ id: "application", text: applicationText, seeksRecordedInformation: true }],
+        // FIX: RequestQuestion requires preservesUserIntent + source
+        // (lib/validation/schema.ts) — this literal only had
+        // seeksRecordedInformation, which is the tsc error at line 86.
+        // Same type-fit reasoning as fileRtiService.ts's own
+        // "application" question: this is smoke-test-authored text,
+        // not literally AI output, but the schema has no
+        // "test_authored" variant.
+        questions: [
+          {
+            id: "application",
+            text: applicationText,
+            seeksRecordedInformation: true,
+            preservesUserIntent: true,
+            source: "ai_recommendation",
+          },
+        ],
         responseText:
           "Your passport application is currently under police verification. No further records are available at this time.",
       }),
