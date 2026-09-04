@@ -27,6 +27,10 @@ export default function ExpressDraftPage() {
   const [continuing, setContinuing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // FIX (N2): mirrors the latest draft synchronously, so
+  // continueToCheck() can read it without waiting on a state update or
+  // a stale closure over `draft`.
+  const latestDraft = useRef<DraftState | null>(null);
 
   useEffect(() => {
     fetch(`/api/express/draft/${id}`)
@@ -36,31 +40,38 @@ export default function ExpressDraftPage() {
           setError(json.error);
           return;
         }
-        setDraft({ authorityId: json.draft.authorityId, questions: json.draft.questions, stage: json.draft.stage });
+        const loaded = { authorityId: json.draft.authorityId, questions: json.draft.questions, stage: json.draft.stage };
+        setDraft(loaded);
+        latestDraft.current = loaded;
       });
   }, [id]);
+
+  async function saveNow(next: DraftState): Promise<boolean> {
+    try {
+      const res = await fetch(`/api/express/draft/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ authorityId: next.authorityId, questions: next.questions }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error ?? "We couldn't save your draft. Please try again.");
+        return false;
+      }
+      setLastSaved(new Date());
+      return true;
+    } catch {
+      setError("We couldn't reach the server. Check your connection and try again.");
+      return false;
+    }
+  }
 
   function persist(next: DraftState) {
     if (debounceTimer.current) clearTimeout(debounceTimer.current);
     debounceTimer.current = setTimeout(async () => {
       setSaving(true);
-      try {
-        const res = await fetch(`/api/express/draft/${id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ authorityId: next.authorityId, questions: next.questions }),
-        });
-        const json = await res.json();
-        if (!res.ok) {
-          setError(json.error);
-          return;
-        }
-        setLastSaved(new Date());
-      } catch {
-        // Autosave failure is non-blocking.
-      } finally {
-        setSaving(false);
-      }
+      await saveNow(next);
+      setSaving(false);
     }, DEBOUNCE_MS);
   }
 
@@ -68,6 +79,7 @@ export default function ExpressDraftPage() {
     if (!draft) return;
     const next = { ...draft, authorityId: authority.id, stage: "draft" as const };
     setDraft(next);
+    latestDraft.current = next;
     persist(next);
   }
 
@@ -75,6 +87,7 @@ export default function ExpressDraftPage() {
     if (!draft) return;
     const next = { ...draft, questions: draft.questions.map((q) => (q.id === qid ? { ...q, text } : q)), stage: "draft" as const };
     setDraft(next);
+    latestDraft.current = next;
     persist(next);
   }
 
@@ -86,6 +99,7 @@ export default function ExpressDraftPage() {
       stage: "draft" as const,
     };
     setDraft(next);
+    latestDraft.current = next;
     persist(next);
   }
 
@@ -93,12 +107,34 @@ export default function ExpressDraftPage() {
     if (!draft) return;
     const next = { ...draft, questions: draft.questions.filter((q) => q.id !== qid), stage: "draft" as const };
     setDraft(next);
+    latestDraft.current = next;
     persist(next);
   }
 
   async function continueToCheck() {
     setContinuing(true);
     setError(null);
+
+    // FIX (N2): a debounced autosave can still be pending (up to
+    // DEBOUNCE_MS after the citizen's last keystroke) when they click
+    // "Run check". Without this, the check could run against a stale
+    // DB row missing their most recent edit. Cancel the pending
+    // debounce and flush a direct, awaited save first — the check only
+    // starts once we know the server has the current state.
+    if (debounceTimer.current) {
+      clearTimeout(debounceTimer.current);
+      debounceTimer.current = null;
+    }
+    if (latestDraft.current) {
+      setSaving(true);
+      const ok = await saveNow(latestDraft.current);
+      setSaving(false);
+      if (!ok) {
+        setContinuing(false);
+        return;
+      }
+    }
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
     try {
@@ -159,7 +195,6 @@ export default function ExpressDraftPage() {
           }}
           className="mt-6 space-y-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
         >
-          {/* Authority — plain labeled field, no boxed wrapper */}
           <div>
             <label className="block text-sm font-medium text-slate-900">
               <span className="text-red-600">*</span> {expressCopy.draft.authorityLabel}
@@ -169,10 +204,6 @@ export default function ExpressDraftPage() {
             </div>
           </div>
 
-          {/* Questions — sequential plain fields, same visual weight as
-              any other field on the form. No per-question card, no
-              shaded background — this is what made it read as a
-              form-builder tool instead of a real application. */}
           <div>
             <label className="block text-sm font-medium text-slate-900">
               <span className="text-red-600">*</span> {expressCopy.draft.questionsLabel}
