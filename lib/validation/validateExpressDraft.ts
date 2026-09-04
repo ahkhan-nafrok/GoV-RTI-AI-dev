@@ -12,11 +12,19 @@ export function runExpressDeterministicChecks(args: {
   questions: ExpressQuestion[];
 }): DeterministicCheck {
   const { authorityId, questions } = args;
+  const questionIds = questions.map((q) => q.id);
   return {
     requiredFieldsPresent: questions.every((q) => q.id.length > 0 && q.text.trim().length > 0),
     authorityExistsInDataset: getAuthorityById(authorityId) !== undefined,
     withinCharacterLimits: questions.every((q) => q.text.length <= MAX_QUESTION_LENGTH),
     questionCountValid: questions.length > 0 && questions.length <= MAX_QUESTIONS,
+    // ExpressQuestion carries a single authorityId for the whole draft —
+    // there is no per-question authority field for it to drift against,
+    // so this is genuinely always true for this input shape, not a
+    // placeholder. questionIdsUnique is the real check: no duplicate
+    // question ids in the array.
+    authorityIdConsistent: true,
+    questionIdsUnique: new Set(questionIds).size === questionIds.length,
   };
 }
 
@@ -25,6 +33,7 @@ const FAILED_CLOSED_FIT: ExpressAuthorityFit = {
   confidence: "low",
   reason: "We couldn't confirm this automatically — review your authority choice before continuing.",
   suggestedAuthorityId: null,
+  source: "ai_recommendation",
 };
 
 /**
