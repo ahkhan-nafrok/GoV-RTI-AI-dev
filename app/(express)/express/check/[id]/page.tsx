@@ -20,9 +20,6 @@ export default function ExpressCheckPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const navEntry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-    const isReload = navEntry?.type === "reload";
-
     fetch(`/api/express/draft/${id}`)
       .then((r) => r.json())
       .then((json) => {
@@ -31,13 +28,30 @@ export default function ExpressCheckPage() {
           return;
         }
         const draftData = json.draft;
-        if (draftData.stage === "draft" || (isReload && draftData.stage !== "submitted")) {
+
+        // FIX (P8): previously also redirected to Draft on ANY reload
+        // where stage !== "submitted" — that caught the perfectly valid
+        // "checked" state too, bouncing a citizen who'd just finished
+        // this step back to square one on a simple refresh, even though
+        // nothing was actually lost server-side. The only state that
+        // genuinely belongs back on Draft is "draft" itself.
+        if (draftData.stage === "draft") {
           router.replace(`/express/draft/${id}`);
           return;
         }
+
         setStage(draftData.stage);
         setAuthorityId(draftData.authorityId);
         setFit(draftData.authorityFit);
+
+        // FIX (N1): the server already knows whether this draft was
+        // overridden (recordExpressOverride() persists it), but this
+        // effect never read it back. Without this, refreshing the page
+        // after clicking "Keep my selection" reset `acknowledged` to
+        // false client-side, making canProceed go false again even
+        // though the override was already saved — a citizen who'd
+        // already cleared this step could get stuck on a reload.
+        setAcknowledged(Boolean(draftData.overridden));
       })
       .catch(() => setError("We couldn't load this check. Please try again."));
   }, [id, router]);
