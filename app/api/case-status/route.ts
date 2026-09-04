@@ -14,6 +14,22 @@
  * explicit "overdue" status event for it. A response actually having
  * arrived always takes priority over the deadline check, since the
  * point is moot once a reply exists.
+ *
+ * FIX (P5 / AUDIT.md, real fix): the "response received" branch
+ * previously discarded the entire case — including the real,
+ * already-fetched officialResponse.rawText — whenever analyzeResponse()
+ * or recommendNextAction() threw an AiServiceError, returning a bare
+ * 502 with zero case data. A citizen with an actual government reply
+ * sitting in the DB would see nothing at all just because the AI
+ * layer hiccuped. This now fails SOFT for AiServiceError: it still
+ * returns the case, the deadline, the official status, AND the raw
+ * response text — only `analysis`/`nextAction` come back null, which
+ * the client already needs to handle regardless (a case can have a
+ * response with no cached analysis yet, e.g. right after
+ * fileRtiService submission). AiConfigurationError is left as a hard
+ * 503 — that's a genuine deployment problem (missing/misconfigured
+ * Azure env vars), not a transient failure, and no amount of
+ * fallback data changes that the citizen can't get guidance right now.
  */
 
 import { NextResponse } from "next/server";
@@ -123,7 +139,28 @@ export async function GET(req: Request) {
         return NextResponse.json({ error: "Guidance isn't available right now. Please try again shortly." }, { status: 503 });
       }
       if (error instanceof AiServiceError) {
-        return NextResponse.json({ error: "We couldn't determine this confidently. Please try again." }, { status: 502 });
+        // FIX (P5, real fix): fail soft, not soft-total-discard. The
+        // official response text is real, already fetched, and still
+        // useful to the citizen even without the AI breakdown — only
+        // the analysis/next-action fields become null. The client
+        // (case-status page / case-detail) must already tolerate
+        // analysis/nextAction being null for other reasons (e.g. a
+        // response that hasn't been analyzed yet at all), so this
+        // shape is not new to callers, only this failure path
+        // reaching it is.
+        return NextResponse.json({
+          case: base,
+          deadline,
+          officialStatus,
+          officialStatusRaw,
+          aiExplanation: null,
+          response: {
+            rawText: caseRecord.officialResponse.rawText,
+            receivedAt: caseRecord.officialResponse.receivedAt,
+            analysis: null,
+            nextAction: null,
+          },
+        });
       }
       throw error;
     }
