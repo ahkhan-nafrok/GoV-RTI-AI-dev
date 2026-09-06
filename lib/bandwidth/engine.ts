@@ -1,19 +1,4 @@
-/**
- * lib/bandwidth/engine.ts
- *
- * Simplified public API for the Dual UI/UX engine. Mode is read
- * directly from the browser's connection API and re-applied on every
- * real 'change' event it fires — no probe timer, no timing math, no
- * signal voting, no telemetry POST loop.
- *
- * measureFetch() is kept as a plain fetch passthrough (returns
- * {response} only) purely so the ~20 existing call sites across the
- * app don't need to be found and edited under deadline pressure. It
- * no longer measures anything — every call site can be safely
- * replaced with a plain fetch() later, at no rush.
- */
-
-import { modeFromConnection, onConnectionChange } from "./connectionMode";
+import { modeFromConnection, onConnectionChange, pingNetwork } from "./connectionMode";
 import {
   readMode,
   readSource,
@@ -25,6 +10,8 @@ import {
 } from "./storage";
 import { initialEngineState, type EngineState, type Mode } from "./types";
 
+const HEARTBEAT_MS = 6_000; // how often we ping to keep effectiveType fresh
+
 type Listener = (state: EngineState) => void;
 
 class BandwidthEngine {
@@ -32,6 +19,7 @@ class BandwidthEngine {
   private listeners = new Set<Listener>();
   private initialized = false;
   private unsubConnection: (() => void) | null = null;
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
   init() {
     if (typeof window === "undefined" || this.initialized) return;
@@ -48,7 +36,7 @@ class BandwidthEngine {
       this.state = { mode, source: mode === "rich" ? "unmeasured" : "auto", locked: false };
       writeMode(this.state.mode);
       writeSource(this.state.source);
-      this.startWatchingConnection();
+      this.startWatching();
     }
 
     onModeStorageChange(() => {
@@ -60,17 +48,34 @@ class BandwidthEngine {
     });
   }
 
-  private startWatchingConnection() {
+  private startWatching() {
     this.unsubConnection?.();
-    this.unsubConnection = onConnectionChange(() => {
+    this.unsubConnection = onConnectionChange(() => this.checkAndApply());
+
+    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = setInterval(() => {
       if (this.state.locked) return;
-      const nextMode = modeFromConnection();
-      if (nextMode === this.state.mode) return;
-      this.state = { ...this.state, mode: nextMode, source: "auto" };
-      writeMode(this.state.mode);
-      writeSource(this.state.source);
-      this.notify();
-    });
+      void pingNetwork().then(() => this.checkAndApply());
+    }, HEARTBEAT_MS);
+  }
+
+  private stopWatching() {
+    this.unsubConnection?.();
+    this.unsubConnection = null;
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+  }
+
+  private checkAndApply() {
+    if (this.state.locked) return;
+    const nextMode = modeFromConnection();
+    if (nextMode === this.state.mode) return;
+    this.state = { ...this.state, mode: nextMode, source: "auto" };
+    writeMode(this.state.mode);
+    writeSource(this.state.source);
+    this.notify();
   }
 
   getState(): EngineState {
@@ -90,34 +95,27 @@ class BandwidthEngine {
     return () => this.listeners.delete(listener);
   }
 
-  /**
-   * Plain fetch passthrough — kept only for call-site compatibility.
-   * No longer measures or produces a signal.
-   */
   async measureFetch(input: RequestInfo | URL, init?: RequestInit) {
     const response = await fetch(input, init);
     return { response };
   }
 
-  /** Explicit settings-toggle pick. Persists across sessions on this device. */
   setManualMode(mode: Mode) {
     this.state = { mode, source: "manual", locked: true };
     writeMode(mode);
     writeSource("manual");
     writeLocked(true);
-    this.unsubConnection?.();
-    this.unsubConnection = null;
+    this.stopWatching();
     this.notify();
   }
 
-  /** Reverts a manual lock back to auto-detection. */
   clearManualLock() {
     const mode = modeFromConnection();
     this.state = { mode, source: mode === "rich" ? "unmeasured" : "auto", locked: false };
     writeMode(mode);
     writeSource(this.state.source);
     writeLocked(false);
-    this.startWatchingConnection();
+    this.startWatching();
     this.notify();
   }
 

@@ -60,3 +60,18 @@ export function onConnectionChange(callback: () => void): () => void {
   conn.addEventListener("change", callback);
   return () => conn.removeEventListener?.("change", callback);
 }
+
+/**
+ * Fires a tiny, uncached request purely so Chrome's Network
+ * Information API has fresh traffic to recompute effectiveType from.
+ * We never read anything from this response ourselves — it's a
+ * heartbeat, not a measurement. Errors are swallowed; a failed ping
+ * just means one missed sampling opportunity, never a broken app.
+ */
+export async function pingNetwork(): Promise<void> {
+  try {
+    await fetch(`/api/network-ping?t=${Date.now()}`, { cache: "no-store" });
+  } catch {
+    // no-op — heartbeat failures are silent, never surfaced
+  }
+}
