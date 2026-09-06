@@ -1,27 +1,26 @@
 import Link from "next/link";
-import { AIInterpretationCard, AIRecommendationCard, OfficialSourceCard, StatusBadge, ErrorState } from "@/components/ui";
+import { AIInterpretationCard, AIRecommendationCard, OfficialSourceCard, StatusBadge, ErrorState, MODE_CLASSES } from "@/components/ui";
 import { ResponseSubmitForm } from "@/components/response-submit-form";
 import { getCaseDetailBySubmissionId, computeDeadlineInfo } from "@/lib/services/caseLookupService";
 import { getAuthorityById } from "@/lib/authorities/search";
 import { STATUS_LABELS } from "@/lib/content/status-labels";
 
 /**
- * REWRITTEN. Previously fully static — hardcoded passport-scenario
- * content rendered identically for every case regardless of `id`.
- * Now an async Server Component reading the real case via
- * getCaseDetailBySubmissionId(). Safe as async JSX here because every
- * caller (app/cases/[id]/**) is already an async Server Component with
- * no "use client" in the chain — none of them await CaseDetail
- * themselves, they just place it as JSX, which Next's App Router
- * already supports for async components rendered this way.
+ * CSS-VAR MIGRATION (CODEBASE_AUDIT_AND_MIGRATION_PLAN.md §4/§8, step 5):
+ * this file previously used raw Tailwind slate classes
+ * (border-slate-200, bg-white, text-slate-500/700/900,
+ * hover:bg-slate-100) instead of the shared --color-* tokens, which
+ * meant it was invisible to the Light/Rich mode system — no shadow
+ * gating, no theming, nothing. Every color utility below is now a
+ * shared token, matching every other card in the app.
  *
- * FIX (AUDIT.md §4): the "no response has been recorded" branch below
- * previously just displayed a static message — there was no way for a
- * citizen to actually submit their real response for analysis anywhere
- * in the app. It now renders <ResponseSubmitForm>, which POSTs to the
- * already-fully-built /api/guided/analyze-response pipeline. This was
- * a UI gap only — lib/services/responseService.ts's
- * processOfficialResponse() needed no changes.
+ * MODE_CLASSES.surfaceShadow (components/ui.tsx) is added to the two
+ * card-like containers here (the case nav aside, and the Authority/
+ * Request-questions section) so they pick up the same Rich-only
+ * elevation / flat-in-Light treatment every OfficialSourceCard/
+ * AIInterpretationCard/AIRecommendationCard already has. No logic
+ * changed anywhere in this file — same async Server Component, same
+ * getCaseDetailBySubmissionId() call, same focus-branch rendering.
  */
 export async function CaseDetail({
   id,
@@ -45,9 +44,11 @@ export async function CaseDetail({
 
   return (
     <div className="grid gap-5 lg:grid-cols-[0.72fr_1.28fr]">
-      <aside className="rounded-xl border border-slate-200 bg-white p-5">
-        <p className="text-sm font-semibold text-slate-500">CASE</p>
-        <h2 className="mt-1 text-lg font-bold">{record.registrationNumber}</h2>
+      <aside
+        className={`rounded-xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-5 ${MODE_CLASSES.surfaceShadow}`}
+      >
+        <p className="text-sm font-semibold text-[color:var(--color-ink-faint)]">CASE</p>
+        <h2 className="mt-1 text-lg font-bold text-[color:var(--color-ink)]">{record.registrationNumber}</h2>
         <div className="mt-4">
           <StatusBadge status={STATUS_LABELS[statusKey] ?? statusKey} />
         </div>
@@ -58,7 +59,11 @@ export async function CaseDetail({
             ["Response", `/cases/${id}/response`],
             ["Next action", `/cases/${id}/next-action`],
           ].map(([label, href]) => (
-            <Link key={href} href={href} className="rounded px-2 py-1.5 hover:bg-slate-100">
+            <Link
+              key={href}
+              href={href}
+              className="rounded px-2 py-1.5 text-[color:var(--color-ink-soft)] transition-colors hover:bg-[color:var(--color-navy-soft)] hover:text-[color:var(--color-navy)]"
+            >
               {label}
             </Link>
           ))}
@@ -68,11 +73,13 @@ export async function CaseDetail({
       <div className="space-y-5">
         {!focus && (
           <>
-            <section className="rounded-xl border border-slate-200 bg-white p-5">
-              <h2 className="font-semibold">Authority</h2>
-              <p className="mt-2 text-sm text-slate-700">{authority?.name ?? record.authorityId}</p>
-              <h3 className="mt-5 font-semibold">Request questions</h3>
-              <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-slate-700">
+            <section
+              className={`rounded-xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-5 ${MODE_CLASSES.surfaceShadow}`}
+            >
+              <h2 className="font-semibold text-[color:var(--color-ink)]">Authority</h2>
+              <p className="mt-2 text-sm text-[color:var(--color-ink-soft)]">{authority?.name ?? record.authorityId}</p>
+              <h3 className="mt-5 font-semibold text-[color:var(--color-ink)]">Request questions</h3>
+              <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-[color:var(--color-ink-soft)]">
                 {record.questions.map((q) => (
                   <li key={q.id}>{q.text}</li>
                 ))}
@@ -88,13 +95,13 @@ export async function CaseDetail({
 
         {(focus === "status" || !focus) && (
           <OfficialSourceCard>
-            <p className="font-semibold">OFFICIAL STATUS</p>
+            <p className="font-semibold text-[color:var(--color-ink)]">OFFICIAL STATUS</p>
             <p className="mt-2">
               {record.latestStatus?.officialStatusRaw ??
                 "Application registered and forwarded to the Public Authority."}
             </p>
             {!record.officialResponse && (
-              <p className="mt-2 text-slate-500">
+              <p className="mt-2 text-[color:var(--color-ink-faint)]">
                 {deadline.isOverdue
                   ? `${Math.abs(deadline.daysRemaining)} days past the 30-day reply deadline.`
                   : `${deadline.daysElapsed} of 30 days elapsed — ${deadline.daysRemaining} days remaining.`}
@@ -106,12 +113,12 @@ export async function CaseDetail({
         {focus === "response" && record.officialResponse && (
           <>
             <OfficialSourceCard>
-              <p className="font-semibold">OFFICIAL RESPONSE</p>
+              <p className="font-semibold text-[color:var(--color-ink)]">OFFICIAL RESPONSE</p>
               <p className="mt-2">{record.officialResponse.rawText}</p>
             </OfficialSourceCard>
             {record.cachedAnalysis && (
               <AIInterpretationCard>
-                <p className="font-semibold text-slate-900">Question by question</p>
+                <p className="font-semibold text-[color:var(--color-ink)]">Question by question</p>
                 <ul className="mt-2 list-disc space-y-2 pl-5">
                   {record.cachedAnalysis.perQuestion.map((item) => (
                     <li key={item.questionId}>
