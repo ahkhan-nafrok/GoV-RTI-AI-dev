@@ -7,7 +7,7 @@ import { AppShell, Breadcrumbs, PageHeader } from "@/components/site-shell";
 import { StatusBadge, ErrorState, EmptyState, Spinner } from "@/components/ui";
 import { IconArrow, IconLandmark } from "@/components/home/icons";
 import { STATUS_LABELS } from "@/lib/content/status-labels";
-
+import { MODE_CLASSES } from "@/components/ui";
 /**
  * Extracted out of app/view-history/page.tsx so that file can be an
  * async Server Component doing the session check (redirect to /login
@@ -99,11 +99,11 @@ export function ViewHistoryClient({ citizenName }: { citizenName: string }) {
       {!loading && items && items.length > 0 && (
         <div className="mt-8 grid max-w-3xl gap-3">
           {items.map((item) => (
-            <Link
-              key={item.submissionId}
-              href={`/cases/${item.submissionId}`}
-              className="group block rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-5 shadow-sm transition-colors hover:border-[color:var(--color-navy)]"
-            >
+           <Link
+  key={item.submissionId}
+  href={`/cases/${item.submissionId}`}
+  className={`group block rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-5 transition-colors hover:border-[color:var(--color-navy)] ${MODE_CLASSES.surfaceShadow}`}
+>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[color:var(--color-navy-soft)] text-[color:var(--color-navy)]">
