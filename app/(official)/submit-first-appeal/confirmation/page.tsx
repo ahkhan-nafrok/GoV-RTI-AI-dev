@@ -2,22 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { OfficialSiteShell } from "@/components/official/site-shell";
+import { AppShell, Breadcrumbs } from "@/components/site-shell";
 import { ErrorState } from "@/components/ui";
 import { IconCheck } from "@/components/home/icons";
+import { bandwidthEngine } from "@/lib/bandwidth/engine";
 
 type Gate = { regNo: string; submissionId?: string };
 type FormBridge = { name: string; address: string; isBpl: "yes" | "no"; appealText: string; fileName: string | null };
 
-/**
- * REWRITTEN — FIX (P2 / AUDIT.md). Previously generated a registration
- * number with Math.random() on every mount and persisted nothing — the
- * appeal itself never touched the database, even though the GATE step
- * (verifying which RTI filing you're appealing) was already real. Now
- * POSTs to /api/appeal/submit, which writes a real `appeals` row.
- * Idempotent: a refresh re-POSTs the same submissionId and gets back
- * the same registration number instead of minting a new one.
- */
+/** INSTRUMENTED — the actual appeal-filing action, same priority tier as file-rti's submit. Logic unchanged, still idempotent by submissionId. */
 export default function AppealConfirmation() {
   const router = useRouter();
   const [state, setState] = useState<
@@ -37,11 +30,6 @@ export default function AppealConfirmation() {
     const form = JSON.parse(rawForm) as FormBridge;
 
     if (!gate.submissionId) {
-      // Gate was set without a real submission reference — fail safe
-      // rather than submit against nothing. The normal flow
-      // (appeal-gate-client.tsx) and the fixed Judge skip button both
-      // always set this; only a stale/manually-edited sessionStorage
-      // value should ever land here.
       setState({
         status: "error",
         message: "We couldn't identify which RTI application this appeal is against. Please start again.",
@@ -49,25 +37,26 @@ export default function AppealConfirmation() {
       return;
     }
 
-    fetch("/api/appeal/submit", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        submissionId: gate.submissionId,
-        applicantName: form.name,
-        applicantAddress: form.address,
-        isBpl: form.isBpl === "yes",
-        appealText: form.appealText,
-        fileName: form.fileName,
-      }),
-    })
-      .then(async (res) => {
-        const json = await res.json();
-        if (res.status === 401) {
+    bandwidthEngine
+      .measureFetch("/api/appeal/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          submissionId: gate.submissionId,
+          applicantName: form.name,
+          applicantAddress: form.address,
+          isBpl: form.isBpl === "yes",
+          appealText: form.appealText,
+          fileName: form.fileName,
+        }),
+      })
+      .then(async ({ response }) => {
+        const json = await response.json();
+        if (response.status === 401) {
           router.replace(`/login?returnTo=${encodeURIComponent("/submit-first-appeal")}`);
           return;
         }
-        if (!res.ok) {
+        if (!response.ok) {
           setState({ status: "error", message: json.error ?? "We couldn't file this appeal. Please try again." });
           return;
         }
@@ -81,22 +70,23 @@ export default function AppealConfirmation() {
 
   if (state.status === "loading") {
     return (
-      <OfficialSiteShell>
+      <AppShell>
         <p className="text-center text-sm text-[color:var(--color-ink-soft)]">Filing your appeal…</p>
-      </OfficialSiteShell>
+      </AppShell>
     );
   }
 
   if (state.status === "error") {
     return (
-      <OfficialSiteShell>
+      <AppShell>
         <ErrorState>{state.message}</ErrorState>
-      </OfficialSiteShell>
+      </AppShell>
     );
   }
 
   return (
-    <OfficialSiteShell>
+    <AppShell>
+      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "First Appeal", href: "/submit-first-appeal" }, { label: "Confirmation" }]} />
       <div className="rounded-2xl border border-[color:var(--color-ashoka)]/20 bg-[color:var(--color-ashoka-soft)] p-8 text-center shadow-sm">
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-[color:var(--color-ashoka)] text-white">
           <IconCheck className="size-7" />
@@ -148,6 +138,6 @@ export default function AppealConfirmation() {
           Return Home
         </a>
       </div>
-    </OfficialSiteShell>
+    </AppShell>
   );
 }
