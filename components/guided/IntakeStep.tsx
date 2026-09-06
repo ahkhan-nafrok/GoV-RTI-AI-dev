@@ -6,8 +6,9 @@ import type { SVGProps } from "react";
 
 import { ReassuranceBanner } from "./shared/ReassuranceBanner";
 import { StageError } from "./shared/StageError";
-import { LoadingButtonLabel } from "@/components/ui";
+import { LoadingButtonLabel, MODE_CLASSES, demoChipStyle } from "@/components/ui";
 import { guidedCopy } from "@/lib/content/guided-copy";
+import { bandwidthEngine } from "@/lib/bandwidth/engine";
 
 import {
   IconArrow,
@@ -21,6 +22,20 @@ import {
 
 import type { JourneyState, JourneyAction } from "./types";
 import type { SuitabilityResult } from "@/lib/validation/schema";
+
+/**
+ * INSTRUMENTED — the suitability call is the first real AI round-trip
+ * in the Guided flow. Logic unchanged.
+ *
+ * RESTYLED (CODEBASE_AUDIT_AND_MIGRATION_PLAN.md §8 — the demo-prompt
+ * chip row flagged as "a good Rich-only motion candidate"): each chip
+ * button now carries MODE_CLASSES.demoChip plus demoChipStyle(index),
+ * which together give Rich mode a short staggered fade-in on mount and
+ * leave Light mode showing every chip instantly with no motion at all
+ * (see app/globals.css's .demo-chip for the mode-gated definition).
+ * Nothing else about the chips changed — same click handler, same
+ * text, same layout.
+ */
 
 type SuitabilityResponse =
   | {
@@ -36,13 +51,6 @@ type SuitabilityResponse =
 
 const MAX_CHARS = 2000;
 
-/**
- * Expanded from 4 to 8 demo prompts, each tagged with the same category
- * icon set the homepage's ExampleCategories component already uses —
- * visual continuity, not a new icon language. Still purely client-side,
- * still just prefills the textarea; nothing here changes what begin()
- * sends to /api/guided/suitability.
- */
 const DEMO_PROMPTS: {
   label: string;
   text: string;
@@ -121,7 +129,7 @@ export function IntakeStep({
     });
 
     try {
-      const response = await fetch("/api/guided/suitability", {
+      const { response } = await bandwidthEngine.measureFetch("/api/guided/suitability", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -164,7 +172,7 @@ export function IntakeStep({
   }
 
   return (
-    <section className="rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 shadow-sm">
+    <section className={`rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 ${MODE_CLASSES.surfaceShadow}`}>
       <ReassuranceBanner />
 
       <div className="flex items-center justify-between gap-3">
@@ -225,7 +233,7 @@ export function IntakeStep({
         </p>
 
         <div className="mt-2 -mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-          {DEMO_PROMPTS.map((demo) => {
+          {DEMO_PROMPTS.map((demo, index) => {
             const Icon = demo.icon;
 
             return (
@@ -236,7 +244,8 @@ export function IntakeStep({
                   setLocalValue(demo.text);
                   setValidationMessage("");
                 }}
-                className="inline-flex shrink-0 snap-start items-center gap-1.5 rounded-full border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] px-3 py-1.5 text-xs font-medium text-[color:var(--color-ink-soft)] transition-colors hover:border-[color:var(--color-navy)] hover:text-[color:var(--color-navy)]"
+                style={demoChipStyle(index)}
+                className={`inline-flex shrink-0 snap-start items-center gap-1.5 rounded-full border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] px-3 py-1.5 text-xs font-medium text-[color:var(--color-ink-soft)] transition-colors hover:border-[color:var(--color-navy)] hover:text-[color:var(--color-navy)] ${MODE_CLASSES.demoChip}`}
               >
                 <Icon className="size-3.5 shrink-0" />
                 {demo.label}
