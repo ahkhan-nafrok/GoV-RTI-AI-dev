@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { OfficialSiteShell } from "@/components/official/site-shell";
+import { AppShell, Breadcrumbs } from "@/components/site-shell";
 import { OfficialSourceCard, EmptyState } from "@/components/ui";
 import { getSession } from "@/lib/auth/session";
 import { getFilingContext, FileRtiNotFoundError } from "@/lib/services/fileRtiService";
@@ -9,6 +9,11 @@ import { IconShield } from "@/components/home/icons";
 import { FileRtiGuidelinesModal } from "@/components/official/file-rti-guidelines-modal";
 
 /**
+ * SHELL SWAP (CODEBASE_AUDIT_AND_MIGRATION_PLAN.md §3): OfficialSiteShell
+ * -> AppShell. No logic changed — same getSession() gate, same
+ * getFilingContext() call, same redirect behavior. Only the chrome
+ * wrapping the page changed.
+ *
  * Real session gate, not just a UI nicety — getSession() runs
  * server-side here. No session, no recap: redirect straight to
  * /login?returnTo=this exact URL, so the citizen lands right back here
@@ -18,11 +23,6 @@ import { FileRtiGuidelinesModal } from "@/components/official/file-rti-guideline
  * The actual write-time gate is /api/file-rti/submit, which re-checks
  * the session independently — this page's redirect is a UX
  * convenience, not the only enforcement point.
- *
- * ADDED: <FileRtiGuidelinesModal /> — a one-time (per login session)
- * guidelines overlay, scoped to this route only. It's a client
- * component mounted as a child here; this page itself stays an async
- * Server Component, no "use client" needed on this file.
  */
 export default async function FileRtiEntry({
   searchParams,
@@ -33,11 +33,12 @@ export default async function FileRtiEntry({
 
   if (!journeyId) {
     return (
-      <OfficialSiteShell>
+      <AppShell>
+        <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "File RTI" }]} />
         <EmptyState title="No request to file">
           Start from Guided or Express so we know what you're filing.
         </EmptyState>
-      </OfficialSiteShell>
+      </AppShell>
     );
   }
 
@@ -52,11 +53,12 @@ export default async function FileRtiEntry({
   } catch (error) {
     if (error instanceof FileRtiNotFoundError) {
       return (
-        <OfficialSiteShell>
+        <AppShell>
+          <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "File RTI" }]} />
           <EmptyState title="We couldn't find that request">
             Go back and pick an office before filing — {error.message}
           </EmptyState>
-        </OfficialSiteShell>
+        </AppShell>
       );
     }
     throw error;
@@ -65,7 +67,8 @@ export default async function FileRtiEntry({
   const checklist = getDocumentChecklist(context.authorityId);
 
   return (
-    <OfficialSiteShell>
+    <AppShell>
+      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "File RTI" }]} />
       <FileRtiGuidelinesModal />
 
       <div className="flex items-center gap-3">
@@ -111,6 +114,6 @@ export default async function FileRtiEntry({
           Continue to application
         </Link>
       </div>
-    </OfficialSiteShell>
+    </AppShell>
   );
 }
