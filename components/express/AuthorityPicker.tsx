@@ -6,12 +6,11 @@ import { searchAuthorities, getAuthorityById } from "@/lib/authorities/search";
 import type { Authority } from "@/lib/validation/schema";
 
 /**
- * Extracted out of the old inline AuthorityDropdown in the draft page.
- * Same underlying searchAuthorities()/authorities data Guided's
- * AuthorityBrowser uses — deliberately different chrome and framing:
- * this is styled as a primary form field (closed dropdown, search on
- * open), not a "here's an alternative to the AI pick" card, because in
- * Express manual selection IS the only path, not a fallback.
+ * RESTYLED onto shared --color-* tokens (Option A unification). Same
+ * underlying searchAuthorities()/authorities data Guided's
+ * AuthorityBrowser uses — still deliberately different chrome (closed
+ * dropdown, primary form field) since in Express manual selection is
+ * the only path, not a fallback next to an AI pick. No logic changed.
  */
 export function AuthorityPicker({
   selectedId,
@@ -30,28 +29,28 @@ export function AuthorityPicker({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 rounded border border-slate-300 bg-white px-4 py-3 text-left text-sm transition-colors hover:border-teal-600"
+        className="flex w-full items-center justify-between gap-3 rounded-lg border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] px-4 py-3 text-left text-sm transition-colors hover:border-[color:var(--color-navy)]"
       >
-        <span className={selected ? "font-semibold text-slate-900" : "text-slate-400"}>
+        <span className={selected ? "font-semibold text-[color:var(--color-ink)]" : "text-[color:var(--color-ink-faint)]"}>
           {selected ? selected.name : "Search or select an authority"}
         </span>
-        <span className="text-xs text-slate-400">{open ? "▲" : "▼"}</span>
+        <span className="text-xs text-[color:var(--color-ink-faint)]">{open ? "▲" : "▼"}</span>
       </button>
 
       {open && (
-        <div className="absolute z-20 mt-1 w-full overflow-hidden rounded border border-slate-200 bg-white shadow-lg">
-          <div className="border-b border-slate-100 p-2.5">
+        <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] shadow-lg">
+          <div className="border-b border-[color:var(--color-border-warm)] p-2.5">
             <input
               autoFocus
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by ministry, department, or topic"
-              className="w-full rounded border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600"
+              className="w-full rounded-lg border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] px-3 py-2 text-sm text-[color:var(--color-ink)] outline-none focus-visible:border-[color:var(--color-navy)]"
             />
           </div>
           <div className="max-h-64 overflow-y-auto p-1.5">
-            {results.length === 0 && <p className="px-2 py-3 text-sm text-slate-400">No authorities match.</p>}
+            {results.length === 0 && <p className="px-2 py-3 text-sm text-[color:var(--color-ink-faint)]">No authorities match.</p>}
             {results.map((authority) => (
               <button
                 key={authority.id}
@@ -61,12 +60,12 @@ export function AuthorityPicker({
                   setOpen(false);
                   setQuery("");
                 }}
-                className={`block w-full rounded px-3 py-2.5 text-left text-sm transition-colors hover:bg-teal-50 ${
-                  authority.id === selectedId ? "bg-teal-50" : ""
+                className={`block w-full rounded-lg px-3 py-2.5 text-left text-sm transition-colors hover:bg-[color:var(--color-navy-soft)] ${
+                  authority.id === selectedId ? "bg-[color:var(--color-navy-soft)]" : ""
                 }`}
               >
-                <p className="font-semibold text-slate-900">{authority.name}</p>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="font-semibold text-[color:var(--color-ink)]">{authority.name}</p>
+                <p className="mt-0.5 text-xs text-[color:var(--color-ink-faint)]">
                   {authority.ministry}
                   {authority.department ? ` — ${authority.department}` : ""}
                 </p>
