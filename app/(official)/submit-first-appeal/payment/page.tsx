@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { OfficialSiteShell } from "@/components/official/site-shell";
+import { AppShell, Breadcrumbs } from "@/components/site-shell";
 import { IconLock } from "@/components/home/icons";
-
+import { MODE_CLASSES } from "@/components/ui";
+/** SHELL SWAP: OfficialSiteShell -> AppShell. Logic unchanged. */
 export default function AppealPayment() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
@@ -36,7 +37,8 @@ export default function AppealPayment() {
   ] as const;
 
   return (
-    <OfficialSiteShell>
+    <AppShell>
+      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "First Appeal", href: "/submit-first-appeal" }, { label: "Payment" }]} />
       <div className="flex items-center gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[color:var(--color-navy-soft)] text-[color:var(--color-navy)]">
           <IconLock className="size-5" />
@@ -55,7 +57,7 @@ export default function AppealPayment() {
         not because it reflects the actual process.)
       </div>
 
-      <div className="mt-6 rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 shadow-sm sm:p-8">
+    <div className={`mt-6 rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 sm:p-8 ${MODE_CLASSES.surfaceShadow}`}>
         <p className="text-sm text-[color:var(--color-ink)]">
           Appeal fee: <strong className="text-base">Rs. 0.00</strong>{" "}
           <span className="text-[color:var(--color-ink-faint)]">(simulated - no charge)</span>
@@ -107,6 +109,6 @@ export default function AppealPayment() {
           </button>
         </div>
       </div>
-    </OfficialSiteShell>
+    </AppShell>
   );
 }
