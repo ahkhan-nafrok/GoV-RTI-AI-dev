@@ -2,9 +2,10 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
-import { OfficialSiteShell } from "@/components/official/site-shell";
+import { AppShell, Breadcrumbs } from "@/components/site-shell";
 import { IconLock } from "@/components/home/icons";
-
+import { MODE_CLASSES } from "@/components/ui";
+/** SHELL SWAP: OfficialSiteShell -> AppShell. Logic unchanged. */
 function PaymentContent() {
   const router = useRouter();
   const params = useSearchParams();
@@ -39,7 +40,8 @@ function PaymentContent() {
   ] as const;
 
   return (
-    <OfficialSiteShell>
+    <AppShell>
+      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "File RTI", href: "/file-rti" }, { label: "Payment" }]} />
       <div className="flex items-center gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[color:var(--color-navy-soft)] text-[color:var(--color-navy)]">
           <IconLock className="size-5" />
@@ -56,7 +58,7 @@ function PaymentContent() {
         For demonstration purposes only. No real payment is processed.
       </div>
 
-      <div className="mt-6 rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 shadow-sm sm:p-8">
+    <div className={`mt-6 rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 sm:p-8 ${MODE_CLASSES.surfaceShadow}`}>
         <p className="text-sm text-[color:var(--color-ink)]">
           RTI application fee: <strong className="text-base">₹10.00</strong>{" "}
           <span className="text-[color:var(--color-ink-faint)]">(simulated — no charge)</span>
@@ -102,7 +104,7 @@ function PaymentContent() {
           </button>
         </div>
       </div>
-    </OfficialSiteShell>
+    </AppShell>
   );
 }
 
