@@ -3,15 +3,27 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { IconArrow, IconMessage } from "./icons";
+import { MODE_CLASSES } from "@/components/ui";
 
 const MAX_LENGTH = 500;
 
+/**
+ * RESTYLED (CODEBASE_AUDIT_AND_MIGRATION_PLAN.md §9 step 9 / §8): the
+ * hardcoded shadow-[0_20px_45px_-30px_rgba(16,35,63,0.35)] previously
+ * on this card meant it always had a shadow, in both Light and Rich —
+ * exactly the "one attachment point" problem §4 flags. Swapped for
+ * MODE_CLASSES.surfaceShadow, so this card now goes flat/bordered in
+ * Light (per DUAL_UI_BANDWIDTH_ENGINE.md §2) and keeps its elevated
+ * look only in Rich. No other change — same layout, same logic.
+ */
 export function RtiQueryCard() {
   const router = useRouter();
   const [value, setValue] = useState("");
 
   return (
-    <div className="rounded-[1.75rem] border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 shadow-[0_20px_45px_-30px_rgba(16,35,63,0.35)] sm:p-8">
+    <div
+      className={`rounded-[1.75rem] border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 sm:p-8 ${MODE_CLASSES.surfaceShadow}`}
+    >
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[color:var(--color-navy-soft)] text-[color:var(--color-navy)]">
           <IconMessage className="size-5" />
