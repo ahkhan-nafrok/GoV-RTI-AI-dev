@@ -6,8 +6,11 @@ import { AIWorkingCard } from "./shared/AILoadingState";
 import { StageError } from "./shared/StageError";
 import { AuthorityBrowser } from "./shared/AuthorityBrowser";
 import { getAuthorityById } from "@/lib/authorities/search";
+import { bandwidthEngine } from "@/lib/bandwidth/engine";
 import type { JourneyState, JourneyAction } from "./types";
 import type { AuthorityCandidate, Authority } from "@/lib/validation/schema";
+
+/** INSTRUMENTED — both fetchCandidates() and persistAndConfirm() wrapped. Logic unchanged, including the non-blocking nature of the select-authority write. */
 
 type AuthorityResponse =
   | { matchId: string; candidates: AuthorityCandidate[]; noConfidentMatch: boolean }
@@ -33,7 +36,7 @@ export function AuthorityStep({ state, dispatch }: { state: JourneyState; dispat
     if (!state.journeyId || !state.suitability) return;
     dispatch({ type: "LOADING_START" });
     try {
-      const response = await fetch("/api/guided/authority", {
+      const { response } = await bandwidthEngine.measureFetch("/api/guided/authority", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ journeyId: state.journeyId, informationNeeds: state.suitability.informationNeeds }),
@@ -60,7 +63,7 @@ export function AuthorityStep({ state, dispatch }: { state: JourneyState; dispat
   async function persistAndConfirm(candidate: AuthorityCandidate) {
     if (state.matchId) {
       try {
-        await fetch("/api/guided/select-authority", {
+        await bandwidthEngine.measureFetch("/api/guided/select-authority", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ matchId: state.matchId, authorityId: candidate.authorityId }),
