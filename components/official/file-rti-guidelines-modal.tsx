@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { IconShield } from "@/components/home/icons";
+import { MODE_CLASSES } from "@/components/ui";
 
 const STORAGE_KEY = "rti-file-rti-guidelines-seen";
 
@@ -15,6 +16,17 @@ const STORAGE_KEY = "rti-file-rti-guidelines-seen";
  * sessionStorage access is wrapped in try/catch — private-browsing
  * contexts can throw on read/write; this is a convenience gate, not a
  * gate that should ever block filing if storage is unavailable.
+ *
+ * RESTYLED (CODEBASE_AUDIT_AND_MIGRATION_PLAN.md §8 — "modal fade/
+ * scale-in is Rich-only; Light = instant toggle"): the dialog panel
+ * previously had a hardcoded shadow-xl and appeared with no animation
+ * at all. Now uses MODE_CLASSES.surfaceShadow (flat/bordered in Light,
+ * elevated in Rich) and MODE_CLASSES.modalPop (instant appearance in
+ * Light, a short fade/scale-in in Rich — see app/globals.css's
+ * .modal-pop for why this is defined explicitly rather than leaning on
+ * the global motion-kill alone). No logic changed: same
+ * open/acknowledged state, same sessionStorage gate, same dismiss
+ * behavior.
  */
 export function FileRtiGuidelinesModal() {
   const [open, setOpen] = useState(false);
@@ -41,7 +53,9 @@ export function FileRtiGuidelinesModal() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-8">
-      <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] p-6 shadow-xl sm:p-7">
+      <div
+        className={`max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] p-6 sm:p-7 ${MODE_CLASSES.surfaceShadow} ${MODE_CLASSES.modalPop}`}
+      >
         <div className="flex items-start gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[color:var(--color-navy-soft)] text-[color:var(--color-navy)]">
             <IconShield className="size-4.5" />
