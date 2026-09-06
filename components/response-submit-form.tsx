@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AIInterpretationCard, AIRecommendationCard, ErrorState } from "@/components/ui";
+import { AIInterpretationCard, AIRecommendationCard, ErrorState, MODE_CLASSES } from "@/components/ui";
+import { bandwidthEngine } from "@/lib/bandwidth/engine";
 import type { RequestQuestion } from "@/lib/validation/schema";
 
 type AnalysisResult = {
@@ -25,6 +26,21 @@ const MAX_CHARS = 10_000;
  * persistence to officialResponses. The only thing missing was a door
  * for a citizen to actually type or paste their response into. This
  * is that door.
+ *
+ * CSS-VAR MIGRATION (CODEBASE_AUDIT_AND_MIGRATION_PLAN.md §4/§8, step 5):
+ * this file previously used raw Tailwind slate/teal classes
+ * (border-slate-300, text-slate-900/600/500, bg-teal-700,
+ * focus:ring-teal-600) instead of the shared --color-* tokens, making
+ * it invisible to the Light/Rich mode system. Every color utility
+ * below is now a shared token; the outer card also gains
+ * MODE_CLASSES.surfaceShadow, matching every other card in the app.
+ *
+ * INSTRUMENTED (this pass): the analyze-response call is a real AI
+ * round-trip a citizen waits on — the same tier as the other
+ * instrumented calls elsewhere in the app (Express's flow, the two
+ * filing actions). Swapped the raw fetch() for
+ * bandwidthEngine.measureFetch() with no other change to the request/
+ * response handling below.
  *
  * Renders inside components/case-detail.tsx, in place of the old "No
  * response has been recorded" message, whenever
@@ -65,13 +81,13 @@ export function ResponseSubmitForm({
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch("/api/guided/analyze-response", {
+      const { response } = await bandwidthEngine.measureFetch("/api/guided/analyze-response", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ submissionId, questions, responseText: text }),
       });
-      const json = await res.json();
-      if (!res.ok) {
+      const json = await response.json();
+      if (!response.ok) {
         setError(json.error ?? "We couldn't analyze that response. Please try again.");
         return;
       }
@@ -88,7 +104,7 @@ export function ResponseSubmitForm({
     return (
       <div className="space-y-3">
         <AIInterpretationCard>
-          <p className="font-semibold text-slate-900">Question by question</p>
+          <p className="font-semibold text-[color:var(--color-ink)]">Question by question</p>
           <ul className="mt-2 list-disc space-y-2 pl-5">
             {result.analysis.perQuestion.map((item) => (
               <li key={item.questionId}>
@@ -99,7 +115,7 @@ export function ResponseSubmitForm({
           <p className="mt-3">{result.analysis.overallAssessment}</p>
         </AIInterpretationCard>
         <AIRecommendationCard>
-          <p className="font-semibold text-slate-900">What to do next</p>
+          <p className="font-semibold text-[color:var(--color-ink)]">What to do next</p>
           <p className="mt-1">{result.nextAction.explanation}</p>
         </AIRecommendationCard>
       </div>
@@ -107,9 +123,11 @@ export function ResponseSubmitForm({
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5">
-      <p className="font-semibold text-slate-900">Paste the official response you received</p>
-      <p className="mt-1 text-sm text-slate-600">
+    <div
+      className={`rounded-xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-5 ${MODE_CLASSES.surfaceShadow}`}
+    >
+      <p className="font-semibold text-[color:var(--color-ink)]">Paste the official response you received</p>
+      <p className="mt-1 text-sm text-[color:var(--color-ink-soft)]">
         We&apos;ll compare it against your original questions, question by question, and suggest a next step.
       </p>
       <textarea
@@ -118,9 +136,9 @@ export function ResponseSubmitForm({
         maxLength={MAX_CHARS}
         rows={8}
         placeholder="Paste the text of the response you received from the public authority…"
-        className="mt-4 w-full rounded-lg border border-slate-300 p-3 text-sm outline-none focus:ring-2 focus:ring-teal-600"
+        className="mt-4 w-full rounded-lg border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] p-3 text-sm text-[color:var(--color-ink)] outline-none focus-visible:border-[color:var(--color-navy)]"
       />
-      <p className="mt-1 text-xs text-slate-500">{MAX_CHARS - text.length} characters remaining</p>
+      <p className="mt-1 text-xs text-[color:var(--color-ink-faint)]">{MAX_CHARS - text.length} characters remaining</p>
       {error && (
         <div className="mt-3">
           <ErrorState>{error}</ErrorState>
@@ -130,7 +148,7 @@ export function ResponseSubmitForm({
         type="button"
         onClick={submit}
         disabled={submitting}
-        className="mt-4 rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white disabled:opacity-60"
+        className="mt-4 rounded-lg bg-[color:var(--color-navy)] px-5 py-3 font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)] disabled:opacity-60"
       >
         {submitting ? "Analyzing…" : "Analyze this response"}
       </button>
