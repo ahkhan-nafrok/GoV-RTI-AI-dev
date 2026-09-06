@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { IconDraft } from "@/components/home/icons";
-
+import { bandwidthEngine } from "@/lib/bandwidth/engine";
 const MAX_CHARS = 3000;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_FILES = 3;
 const ACCEPTED_TYPES = [".pdf", ".jpg", ".jpeg", ".png"];
-
+import { MODE_CLASSES } from "@/components/ui";
 type QualityIssue = { questionId: string; issue: string; suggestion: string | null };
 type AttachedFile = { name: string; sizeLabel: string };
 
@@ -105,36 +105,36 @@ export function FileRtiFormClient({ journeyId, citizenName }: { journeyId: strin
     setApplicationText(DEMO_APPLICATION_TEXT.slice(0, MAX_CHARS));
   }
 
-  async function loadReference() {
-    setLoadingReference(true);
-    try {
-      const res = await fetch("/api/guided/generate-request", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ journeyId }),
-      });
-      const json = await res.json();
-      if (res.ok) setReferenceQuestions(json.referenceQuestions ?? []);
-    } finally {
-      setLoadingReference(false);
-    }
+async function loadReference() {
+  setLoadingReference(true);
+  try {
+    const { response } = await bandwidthEngine.measureFetch("/api/guided/generate-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ journeyId }),
+    });
+    const json = await response.json();
+    if (response.ok) setReferenceQuestions(json.referenceQuestions ?? []);
+  } finally {
+    setLoadingReference(false);
   }
+}
 
-  async function runQualityCheck() {
-    if (!applicationText.trim()) return;
-    setLoadingCheck(true);
-    try {
-      const res = await fetch("/api/guided/validate-request", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ applicationText }),
-      });
-      const json = await res.json();
-      if (res.ok) setQualityIssues(json.check?.issues ?? []);
-    } finally {
-      setLoadingCheck(false);
-    }
+async function runQualityCheck() {
+  if (!applicationText.trim()) return;
+  setLoadingCheck(true);
+  try {
+    const { response } = await bandwidthEngine.measureFetch("/api/guided/validate-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ applicationText }),
+    });
+    const json = await response.json();
+    if (response.ok) setQualityIssues(json.check?.issues ?? []);
+  } finally {
+    setLoadingCheck(false);
   }
+}
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -172,10 +172,10 @@ export function FileRtiFormClient({ journeyId, citizenName }: { journeyId: strin
         and only ever offer suggestions, never fill this in automatically.
       </p>
 
-      <form
-        onSubmit={handleSubmit}
-        className="mt-6 space-y-6 rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 shadow-sm sm:p-8"
-      >
+  <form
+  onSubmit={handleSubmit}
+  className={`mt-6 space-y-6 rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 sm:p-8 ${MODE_CLASSES.surfaceShadow}`}
+>
         <div>
           <label className="block text-sm font-medium text-[color:var(--color-ink)]">
             <span className="text-[color:var(--color-error)]">*</span> Text of your RTI application
