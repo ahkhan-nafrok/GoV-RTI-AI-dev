@@ -8,6 +8,12 @@ import { Spinner } from "@/components/ui";
  * describing what's actually happening, so a 3-8s AI call doesn't read
  * as "broken". Purely presentational — takes no data from JourneyState
  * beyond what the caller already has (usually just `state.loading`).
+ *
+ * FIX (CODEBASE_AUDIT_AND_MIGRATION_PLAN.md §4/§6): shimmer animation
+ * moved from inline style={{ animation: ... }} to the .shimmer-bar CSS
+ * class (app/globals.css). Inline styles win specificity over the
+ * [data-mode="light"] attribute-selector motion-kill rule, so as long
+ * as this stayed inline, Light mode could never actually silence it.
  */
 export function AIWorkingCard({ phrases }: { phrases: string[] }) {
   const [index, setIndex] = useState(0);
@@ -26,10 +32,7 @@ export function AIWorkingCard({ phrases }: { phrases: string[] }) {
       <div className="flex-1">
         <p className="text-sm font-semibold text-[color:var(--color-ink)]">{phrases[index]}</p>
         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[color:var(--color-border-warm)]">
-          <span
-            className="block h-full w-1/3 rounded-full bg-[color:var(--color-navy)]"
-            style={{ animation: "shimmerSlide 1.4s ease-in-out infinite" }}
-          />
+          <span className="shimmer-bar block h-full w-1/3 rounded-full bg-[color:var(--color-navy)]" />
         </div>
       </div>
     </div>
