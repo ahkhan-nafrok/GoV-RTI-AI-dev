@@ -1,4 +1,33 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+
+/**
+ * Mode-gated class name constants — import these instead of hardcoding
+ * "surface-shadow" / "interactive-lift" / etc. strings elsewhere in the
+ * app. One place to change if the utility class names ever change; also
+ * makes every restyle-pass call site (Phase 9) self-documenting about
+ * which pieces of a component are Light/Rich-gated vs. always-on.
+ * Definitions live in app/globals.css.
+ */
+export const MODE_CLASSES = {
+  /** Rich-only box-shadow. No-op (flat) in Light and in the no-data-mode fail-safe state. */
+  surfaceShadow: "surface-shadow",
+  /** Rich-only hover lift transform for clickable cards/tiles. */
+  interactiveLift: "interactive-lift",
+  /** Rich-only entrance animation for modals/dialogs. Instant, no motion, in Light and the fail-safe state. */
+  modalPop: "modal-pop",
+  /** Rich-only staggered fade-in for chip/pill rows. Instant, no motion, in Light and the fail-safe state. Pair with demoChipStyle(index) for the stagger offset. */
+  demoChip: "demo-chip",
+} as const;
+
+/**
+ * Inline style helper for MODE_CLASSES.demoChip — sets the CSS custom
+ * property app/globals.css reads to offset each chip's animation delay
+ * in Rich mode. A no-op in Light (the animation itself doesn't run
+ * there), so this is safe to apply unconditionally at the call site.
+ */
+export function demoChipStyle(index: number): CSSProperties {
+  return { ["--demo-chip-index" as string]: index } as CSSProperties;
+}
 
 export function StatusBadge({ status }: { status: string }) {
   const lower = status.toLowerCase();
@@ -18,6 +47,14 @@ function SparkleIcon({ className }: { className?: string }) {
   );
 }
 
+/**
+ * MODE-AWARE: gains .surface-shadow (CODEBASE_AUDIT_AND_MIGRATION_PLAN.md
+ * §8 step 8) — flat/bordered in Light per DUAL_UI_BANDWIDTH_ENGINE.md §2,
+ * elevated in Rich. This is the single attachment point: every card
+ * variant below (OfficialSourceCard, AIInterpretationCard,
+ * AIRecommendationCard) inherits this for free, and any future card
+ * variant added here does too.
+ */
 function SourceCard({
   label,
   children,
@@ -34,7 +71,9 @@ function SourceCard({
   showIcon?: boolean;
 }) {
   return (
-    <section className={`rounded-xl border border-[color:var(--color-border-warm)] border-l-4 p-5 ${bg} ${border}`}>
+    <section
+      className={`rounded-xl border border-[color:var(--color-border-warm)] border-l-4 p-5 ${bg} ${border} ${MODE_CLASSES.surfaceShadow}`}
+    >
       <p className={`flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] ${text}`}>
         {showIcon && <SparkleIcon className="size-3.5" />}
         {label}
@@ -114,6 +153,12 @@ export function StepIndicator({ steps, active }: { steps: string[]; active: numb
   );
 }
 
+/**
+ * Deliberately no .surface-shadow here. An empty state is a dashed,
+ * low-emphasis placeholder in both Light and Rich — giving it Rich-only
+ * elevation would make it compete visually with actual content cards
+ * instead of reading as "nothing here yet."
+ */
 export function EmptyState({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="rounded-xl border border-dashed border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-8 text-center">
@@ -123,6 +168,12 @@ export function EmptyState({ title, children }: { title: string; children: React
   );
 }
 
+/**
+ * Deliberately no .surface-shadow here either. An error banner needs
+ * to read the same way regardless of mode — elevation is a richness
+ * signal, not a clarity signal, and a citizen on Light shouldn't get a
+ * visually "lesser" error state than one on Rich.
+ */
 export function ErrorState({ children }: { children: ReactNode }) {
   return (
     <div
@@ -134,12 +185,43 @@ export function ErrorState({ children }: { children: ReactNode }) {
   );
 }
 
-/** Thin, currentColor spinner — never grey, matches whatever text color it's placed in. */
+/**
+ * MODE-AWARE, pure CSS, no client-side branching needed (keeps this
+ * file safe to import from Server Components, same as before).
+ *
+ * FIX: previously a single rotating arc. Under the Phase 1 global
+ * [data-mode="light"] motion-kill (animation-duration: 0.01ms), this
+ * froze mid-rotation — a broken-looking half-drawn circle sitting
+ * still, not an intentional "no motion" state. Now split into two
+ * layers:
+ *   - .spinner-track: a full static ring, always visible, both modes.
+ *   - .spinner-arc: the rotating highlight arc, Rich-only — hidden
+ *     outright in Light via [data-mode="light"] .spinner-arc { display:
+ *     none } (app/globals.css), not just frozen.
+ * Light mode now shows a clean static ring; Rich mode shows the
+ * familiar spinning-arc loader. Never grey — both layers use
+ * currentColor, matching whatever text color this is placed in.
+ */
 export function Spinner({ className = "size-4" }: { className?: string }) {
   return (
-    <svg className={`${className} animate-spin`} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" strokeOpacity="0.25" />
-      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle
+        className="spinner-track"
+        cx="12"
+        cy="12"
+        r="9"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeOpacity="0.25"
+      />
+      <path
+        className="spinner-arc animate-spin"
+        style={{ transformOrigin: "12px 12px" }}
+        d="M21 12a9 9 0 0 0-9-9"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
