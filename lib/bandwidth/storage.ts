@@ -3,10 +3,8 @@
  *
  * Thin localStorage wrapper. Every read/write is try/catch'd —
  * private-browsing contexts and storage-disabled environments can
- * throw, and per spec this is a convenience persistence layer, not a
- * gate that should ever break the app if storage is unavailable
- * (same reasoning already used in guided/types.ts's resume-hint and
- * official/file-rti-guidelines-modal.tsx's sessionStorage use).
+ * throw, and this is a convenience persistence layer, not a gate that
+ * should ever break the app if storage is unavailable.
  */
 
 import { STORAGE_KEYS, type Mode, type ModeSource } from "./types";
@@ -69,31 +67,10 @@ export function writeLocked(locked: boolean) {
   }
 }
 
-export function readPromptSuppressed(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(STORAGE_KEYS.promptSuppressed) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function writePromptSuppressed(suppressed: boolean) {
-  if (typeof window === "undefined") return;
-  try {
-    if (suppressed) window.localStorage.setItem(STORAGE_KEYS.promptSuppressed, "1");
-    else window.localStorage.removeItem(STORAGE_KEYS.promptSuppressed);
-  } catch {
-    // no-op
-  }
-}
-
 /**
- * Multi-tab sync (spec §3.3): a mode change in one tab must be
- * reflected in other open tabs immediately. The native `storage`
- * event only fires in OTHER tabs, never the one that made the write —
- * that's exactly the semantics we want here, since the writing tab
- * already has the correct in-memory state.
+ * Multi-tab sync: a mode change in one tab must be reflected in other
+ * open tabs immediately. The native `storage` event only fires in
+ * OTHER tabs, never the one that made the write.
  */
 export function onModeStorageChange(callback: () => void): () => void {
   if (typeof window === "undefined") return () => {};
