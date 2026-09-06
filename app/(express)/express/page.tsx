@@ -2,9 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ExpressSiteShell } from "@/components/express/ExpressSiteShell";
+import { AppShell, Breadcrumbs } from "@/components/site-shell";
+import { ExpressStageIndicator } from "@/components/express/ExpressStageIndicator";
 import { expressCopy } from "@/lib/content/express-copy";
 import { searchAuthorities } from "@/lib/authorities/search";
+import { bandwidthEngine } from "@/lib/bandwidth/engine";
+/** SHELL SWAP: ExpressSiteShell -> AppShell + ExpressStageIndicator. Logic unchanged. */
 
 const TEMPLATES = [
   {
@@ -39,80 +42,84 @@ export default function ExpressPage() {
   const [templateLoading, setTemplateLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function start() {
-    setStarting(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/express/draft", { method: "POST" });
-      const json = await res.json();
-      if (!res.ok) {
-        setError(json.error);
-        return;
-      }
-      router.push(`/express/draft/${json.draft.id}`);
-    } finally {
-      setStarting(false);
+async function start() {
+  setStarting(true);
+  setError(null);
+  try {
+    const { response } = await bandwidthEngine.measureFetch("/api/express/draft", { method: "POST" });
+    const json = await response.json();
+    if (!response.ok) {
+      setError(json.error);
+      return;
     }
+    router.push(`/express/draft/${json.draft.id}`);
+  } finally {
+    setStarting(false);
   }
+}
 
-  async function startTemplate(template: (typeof TEMPLATES)[number]) {
-    setTemplateLoading(template.keyword);
-    setError(null);
-    try {
-      const match = searchAuthorities(template.keyword, 1)[0];
-      if (!match) {
-        setError("No matching authority found for this template. Use Start draft instead.");
-        return;
-      }
-      const createRes = await fetch("/api/express/draft", { method: "POST" });
-      const createJson = await createRes.json();
-      if (!createRes.ok) {
-        setError(createJson.error);
-        return;
-      }
-      const draftId = createJson.draft.id as string;
-
-      const patchRes = await fetch(`/api/express/draft/${draftId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          authorityId: match.id,
-          questions: template.questions.map((text, i) => ({ id: `t-${i}`, text })),
-        }),
-      });
-      const patchJson = await patchRes.json();
-      if (!patchRes.ok) {
-        setError(patchJson.error);
-        return;
-      }
-      router.push(`/express/draft/${draftId}`);
-    } finally {
-      setTemplateLoading(null);
+async function startTemplate(template: (typeof TEMPLATES)[number]) {
+  setTemplateLoading(template.keyword);
+  setError(null);
+  try {
+    const match = searchAuthorities(template.keyword, 1)[0];
+    if (!match) {
+      setError("No matching authority found for this template. Use Start draft instead.");
+      return;
     }
-  }
+    const { response: createResponse } = await bandwidthEngine.measureFetch("/api/express/draft", { method: "POST" });
+    const createJson = await createResponse.json();
+    if (!createResponse.ok) {
+      setError(createJson.error);
+      return;
+    }
+    const draftId = createJson.draft.id as string;
 
+    const { response: patchResponse } = await bandwidthEngine.measureFetch(`/api/express/draft/${draftId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        authorityId: match.id,
+        questions: template.questions.map((text, i) => ({ id: `t-${i}`, text })),
+      }),
+    });
+    const patchJson = await patchResponse.json();
+    if (!patchResponse.ok) {
+      setError(patchJson.error);
+      return;
+    }
+    router.push(`/express/draft/${draftId}`);
+  } finally {
+    setTemplateLoading(null);
+  }
+}
   return (
-    <ExpressSiteShell stage="draft">
+    <AppShell>
+      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Express" }]} />
+      <ExpressStageIndicator stage="draft" />
+
       <div className="max-w-xl">
-        <h1 className="text-xl font-bold text-slate-900">{expressCopy.entry.heading}</h1>
-        <p className="mt-1.5 text-sm text-slate-600">{expressCopy.entry.subheading}</p>
+        <h1 className="text-xl font-bold text-[color:var(--color-ink)]">{expressCopy.entry.heading}</h1>
+        <p className="mt-1.5 text-sm text-[color:var(--color-ink-soft)]">{expressCopy.entry.subheading}</p>
 
         {error && (
-          <p className="mt-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+          <p className="mt-4 rounded border border-[color:var(--color-error)]/25 bg-[color:var(--color-error-soft)] px-3 py-2 text-sm text-[color:var(--color-error)]">
+            {error}
+          </p>
         )}
 
         <button
           type="button"
           onClick={start}
           disabled={starting}
-          className="mt-6 rounded bg-teal-700 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:opacity-60"
+          className="mt-6 rounded-full bg-[color:var(--color-navy)] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)] disabled:opacity-60"
         >
           {starting ? "Starting…" : expressCopy.entry.ctaPrimary}
         </button>
 
-        <div className="mt-10 border-t border-slate-200 pt-6">
-          <p className="text-sm font-semibold text-slate-900">{expressCopy.entry.demoHeading}</p>
-          <p className="mt-1 text-xs text-slate-500">{expressCopy.entry.demoSubheading}</p>
+        <div className="mt-10 border-t border-[color:var(--color-border-warm)] pt-6">
+          <p className="text-sm font-semibold text-[color:var(--color-ink)]">{expressCopy.entry.demoHeading}</p>
+          <p className="mt-1 text-xs text-[color:var(--color-ink-faint)]">{expressCopy.entry.demoSubheading}</p>
 
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             {TEMPLATES.map((t) => (
@@ -121,7 +128,7 @@ export default function ExpressPage() {
                 type="button"
                 onClick={() => startTemplate(t)}
                 disabled={templateLoading !== null}
-                className="rounded border border-slate-200 bg-white p-3 text-left text-xs font-medium text-slate-700 transition-colors hover:border-teal-600 disabled:opacity-60"
+                className="rounded-lg border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-3 text-left text-xs font-medium text-[color:var(--color-ink-soft)] transition-colors hover:border-[color:var(--color-navy)] disabled:opacity-60"
               >
                 {templateLoading === t.keyword ? "Preparing…" : t.label}
               </button>
@@ -129,6 +136,6 @@ export default function ExpressPage() {
           </div>
         </div>
       </div>
-    </ExpressSiteShell>
+    </AppShell>
   );
 }
