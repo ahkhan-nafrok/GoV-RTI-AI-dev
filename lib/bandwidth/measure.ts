@@ -8,31 +8,54 @@
  * be the load-bearing signal — used only as a secondary hint here,
  * exactly per spec).
  *
- * FIX (real bug, found via live 3G-throttle testing): throughput was
- * previously computed from the Content-Length response header alone,
- * falling back to Number.POSITIVE_INFINITY whenever that header was
- * absent. Content-Length is frequently missing under Next.js
- * dev/Turbopack (chunked responses) and is unreliable in general under
- * gzip. The result was every real signal reporting throughputKbps as
- * effectively infinite, which made voteFromSignal() (stateMachine.ts)
- * structurally incapable of ever voting "light" — Infinity < 500 is
- * always false — regardless of how bad the actual connection was.
- * Confirmed via server logs: RTT readings over 2000ms (correctly
- * reflecting 3G throttle) were still producing null/Infinity
- * throughput and zero mode changes.
+ * FIX (throughput-null bug, earlier pass): throughput was previously
+ * computed from the Content-Length response header alone, falling back
+ * to Number.POSITIVE_INFINITY whenever that header was absent — broke
+ * every downgrade vote. Fixed by falling back to
+ * response.clone().arrayBuffer() and reporting null (not Infinity)
+ * when byte count still can't be determined.
  *
- * Now falls back to measuring the real decoded body size via
- * response.clone().arrayBuffer() when Content-Length is absent, and
- * reports throughputKbps as null (not Infinity) when byte count still
- * can't be determined. null is a real, honest "unmeasurable this
- * round" — voteFromSignal() must treat it as no vote, not as infinite
- * bandwidth. See stateMachine.ts's corresponding fix.
+ * FIX (this pass — real bug, found via live testing): after a correct
+ * 3G downgrade, switching back to a fast connection never surfaced the
+ * "Better connection detected" upgrade prompt during normal browsing.
+ * Root cause: lastMeasurementAt (the staleness clock gating the
+ * no-server-call probe fallback) was reset by EVERY measured fetch,
+ * including tiny ones like /api/auth/me (~60-80 byte JSON response).
+ * A tiny payload transferred in a few ms computes an artificially LOW
+ * throughput (e.g. ~80 Kbps) purely because there isn't enough data to
+ * overcome fixed round-trip overhead in that window — not because the
+ * connection is actually slow. That reading is too small in both
+ * throughput and RTT to satisfy either zone's both-conditions rule, so
+ * it correctly votes null on its own (harmless) — but it still reset
+ * the "a real server call just happened" clock, which meant normal
+ * navigation (frequently hitting /api/auth/me on page mount) kept
+ * pushing the 30s-idle probe further and further out. The probe is the
+ * one measurement reliably sized (8KB, explicit Content-Length) to
+ * produce a genuine rich-vote on a fast connection — casual browsing
+ * could indefinitely prevent it from ever firing.
+ *
+ * Fix: only treat a measurement as "informative enough to reset the
+ * staleness clock" once its response is at least MIN_RELIABLE_BYTES.
+ * Tiny calls still produce real signals — RTT-driven downgrade
+ * detection is completely unaffected, since that path never reads
+ * lastMeasurementAt — they just stop silently deferring the one
+ * measurement capable of triggering recovery.
  */
 
 import { TIMING, type Signal } from "./types";
 
 let measurementInFlight = false;
 let lastMeasurementAt = 0;
+
+/**
+ * Below this size, a computed throughput figure is dominated by fixed
+ * round-trip overhead rather than actual transfer speed and is too
+ * unreliable to count as "a real measurement just happened" for probe
+ * staleness purposes. 512 bytes comfortably excludes small JSON
+ * endpoints like /api/auth/me while including the 8KB probe and most
+ * substantive API responses (case-history, case-status, etc.).
+ */
+const MIN_RELIABLE_BYTES = 512;
 
 function getConnectionHint(): { saveData: boolean; effectiveType: string | null } {
   const nav = typeof navigator !== "undefined" ? (navigator as Navigator & {
@@ -84,28 +107,20 @@ export async function timedFetch(input: RequestInfo | URL, init?: RequestInit): 
     }
 
     if (responseBytes === 0) {
-      // FIX: Content-Length is frequently absent (dev/Turbopack,
-      // chunked responses) or unreliable (gzip reports compressed
-      // size). Measure the real decoded body size instead of assuming
-      // infinite throughput. Clone the response so the caller's own
-      // response.json()/text() downstream still works on the original,
-      // unconsumed body.
+      // Content-Length is frequently absent (dev/Turbopack, chunked
+      // responses) or unreliable (gzip reports compressed size).
+      // Measure the real decoded body size instead of assuming
+      // infinite throughput. Clone so the caller's own
+      // response.json()/text() downstream still works on the
+      // original, unconsumed body.
       try {
         const buf = await response.clone().arrayBuffer();
         responseBytes = buf.byteLength;
       } catch {
-        // Body unreadable this way (rare — e.g. an opaque/no-cors
-        // response) — leave responseBytes at 0, throughput reports
-        // null below rather than a fabricated number.
         responseBytes = 0;
       }
     }
 
-    // FIX: null (not Infinity) when we genuinely couldn't determine
-    // byte count. Infinity previously made every "can't measure"
-    // response look like a maximally fast connection to the state
-    // machine — see stateMachine.ts's voteFromSignal() for the other
-    // half of this fix.
     const throughputKbps = responseBytes > 0 ? (responseBytes * 8) / (elapsedMs / 1000) / 1000 : null;
 
     const signal: Signal = {
@@ -114,7 +129,16 @@ export async function timedFetch(input: RequestInfo | URL, init?: RequestInit): 
       saveData,
       at: Date.now(),
     };
-    lastMeasurementAt = Date.now();
+
+    // FIX: only reset the probe-staleness clock on a response large
+    // enough to be a trustworthy sample. See file header for why tiny
+    // responses (e.g. /api/auth/me) would otherwise indefinitely defer
+    // the one measurement (the probe) reliably sized to detect
+    // recovery to a fast connection.
+    if (responseBytes >= MIN_RELIABLE_BYTES) {
+      lastMeasurementAt = Date.now();
+    }
+
     return { response, signal };
   } finally {
     measurementInFlight = false;
@@ -127,17 +151,11 @@ export function timeSinceLastMeasurementMs(): number {
 }
 
 /**
- * No-server-call fallback (spec): if nothing has fired a natural
- * measurement in ~30s, fire a small fixed-size probe asset in the
- * background. Needed for pure client-side transitions that never hit
- * the server. Route TIMING.probeAssetUrl to a real small (5-10KB)
- * Cache-Control: no-store endpoint — see app/api/bandwidth-probe.
- *
- * The probe endpoint sets an explicit Content-Length (see
- * app/api/bandwidth-probe/route.ts), so this path was never actually
- * hit by the Content-Length bug above — but it now benefits from the
- * same arrayBuffer() fallback in timedFetch() regardless, in case that
- * ever changes.
+ * No-server-call fallback (spec): if nothing RELIABLE has happened in
+ * ~30s, fire a small fixed-size probe asset in the background. Needed
+ * for pure client-side transitions that never hit the server, and now
+ * also the backstop for "the user's real traffic was all too small to
+ * measure with" — see the MIN_RELIABLE_BYTES fix above.
  */
 export async function fireProbeIfStale(): Promise<Signal | null> {
   if (timeSinceLastMeasurementMs() < TIMING.probeIntervalMs) return null;
