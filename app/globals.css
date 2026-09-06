@@ -3,6 +3,10 @@
 :root {
   color-scheme: light;
 
+  /* ============================================================
+   * RICH MODE PALETTE (default token values — used when
+   * data-mode="rich" or unset). Unchanged from before.
+   * ============================================================ */
   --color-ink: #10233F;
   --color-ink-soft: #46586C;
   --color-ink-faint: #7C8A9A;
@@ -32,12 +36,99 @@
   --color-error-soft: #FBE7E5;
 
   --color-border-warm: #E2E8F0;
+
+  --radius-card: 1rem;
+  --radius-pill: 999px;
+}
+
+/*
+ * ============================================================
+ * LIGHT MODE — full government-portal replica palette.
+ *
+ * DECISION (overrides the earlier "unified skin" plan in
+ * DUAL_UI_BANDWIDTH_ENGINE.md §1): Light now deliberately looks like
+ * the old rtionline.gov.in-style navy replica — flat navy header
+ * tones, sharp corners, dense system-serif-adjacent typography, no
+ * soft pastel card backgrounds. Rich keeps the current unified
+ * identity untouched. This is implemented as CSS variable overrides
+ * scoped to [data-mode="light"], NOT duplicated components — every
+ * component still reads the same --color-* variable names, so no
+ * component logic, JSX, or class list changes anywhere in the app.
+ * This is what keeps two visual identities from requiring two
+ * component trees.
+ *
+ * Every token below intentionally has a LOWER visual "richness" than
+ * its Rich equivalent: flatter blues/greys instead of soft
+ * saffron/ashoka pastels, since Light's whole purpose is to look and
+ * load like a barebones government form, not a softened version of
+ * the modern shell.
+ * ============================================================
+ */
+[data-mode="light"] {
+  --color-ink: #1a1a1a;
+  --color-ink-soft: #3d3d3d;
+  --color-ink-faint: #6b6b6b;
+
+  --color-paper: #f4f4f4;
+  --color-paper-raised: #ffffff;
+  --color-paper-blue: #eef1f6;
+
+  --color-navy: #0b2447;
+  --color-navy-hover: #081a34;
+  --color-navy-soft: #dde5f0;
+
+  --color-saffron: #b45309;
+  --color-saffron-hover: #92400e;
+  --color-saffron-soft: #fde68a;
+
+  --color-ashoka: #166534;
+  --color-ashoka-soft: #dcfce7;
+
+  --color-accent-blue: #1e3a8a;
+  --color-accent-blue-soft: #dbeafe;
+
+  --color-alert: #854d0e;
+  --color-alert-soft: #fef3c7;
+
+  --color-error: #991b1b;
+  --color-error-soft: #fee2e2;
+
+  --color-border-warm: #b0b8c1;
+
+  /* Sharp corners, dense old-portal feel — overrides the rounded-xl/
+     rounded-2xl/rounded-full utility values used everywhere via CSS
+     custom-property-driven radius. See the border-radius override
+     block below for how this actually gets applied without touching
+     every component's className. */
+}
+
+/*
+ * ------------------------------------------------------------
+ * Font-loading strategy (unchanged mechanism, new intent):
+ * Light now explicitly uses a plain serif-leaning system stack —
+ * Georgia/Times-adjacent — to read as an old government form rather
+ * than a modern product. Rich keeps the loaded Inter/IBM Plex Mono
+ * webfonts exactly as before. next/font in app/layout.tsx is
+ * untouched — this is still the "pragmatic" font strategy (§5),
+ * just with a different Light-mode font CHOICE than before, not a
+ * different loading mechanism.
+ * ------------------------------------------------------------
+ */
+body {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+[data-mode="light"] body {
+  font-family: Georgia, "Times New Roman", Times, serif;
+}
+
+[data-mode="rich"] body {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
   background: var(--color-paper);
   color: var(--color-ink);
-  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 * {
@@ -62,6 +153,11 @@ body {
   );
 }
 
+[data-mode="light"] .tricolor-rule {
+  border-radius: 0;
+  height: 4px;
+}
+
 .tricolor-rule--full {
   width: 100%;
   height: 3px;
@@ -74,9 +170,22 @@ body {
   );
 }
 
+[data-mode="light"] .tricolor-rule--full {
+  border-radius: 0;
+  height: 4px;
+}
+
+/*
+ * .font-mono-num — Light uses plain system monospace (unchanged
+ * intent), Rich opts into the loaded IBM Plex Mono variable.
+ */
 .font-mono-num {
-  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-family: ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+[data-mode="rich"] .font-mono-num {
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
 }
 
 @keyframes shimmerSlide {
@@ -84,10 +193,117 @@ body {
   100% { transform: translateX(320%); }
 }
 
+.shimmer-bar {
+  animation: shimmerSlide 1.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * Bandwidth engine — mode-driven motion kill. Unchanged.
+ */
+[data-mode="light"] * {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/*
+ * ============================================================
+ * NEW — Light-mode structural flattening.
+ *
+ * This is what makes Light read as a distinct old-portal replica
+ * rather than just a recolored Rich: sharp corners everywhere, denser
+ * borders, no rounded pill buttons. Targets Tailwind's arbitrary
+ * radius utility classes directly via attribute-independent selectors
+ * so it applies globally without touching a single component's
+ * className list.
+ * ============================================================
+ */
+[data-mode="light"] .rounded-full,
+[data-mode="light"] [class*="rounded-2xl"],
+[data-mode="light"] [class*="rounded-xl"],
+[data-mode="light"] [class*="rounded-lg"],
+[data-mode="light"] [class*="rounded-\[1\.75rem\]"] {
+  border-radius: 2px !important;
+}
+
+[data-mode="light"] button,
+[data-mode="light"] input,
+[data-mode="light"] textarea,
+[data-mode="light"] select {
+  border-radius: 2px !important;
+}
+
+/* Flat, denser borders on every card-like container in Light. */
+[data-mode="light"] [class*="border"] {
+  border-width: 1px;
+}
+
+/* Mode-gated utility classes — unchanged mechanism from before. */
+.surface-shadow {
+  box-shadow: none;
+}
+
+[data-mode="rich"] .surface-shadow {
+  box-shadow: 0 20px 45px -30px rgba(16, 35, 63, 0.35);
+}
+
+.interactive-lift {
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+[data-mode="rich"] .interactive-lift:hover {
+  transform: translateY(-2px);
+}
+
+[data-mode="light"] .spinner-arc {
+  display: none;
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.modal-pop {
+  opacity: 1;
+  transform: none;
+}
+
+[data-mode="rich"] .modal-pop {
+  animation: modalPopIn 180ms ease-out;
+}
+
+.demo-chip {
+  opacity: 1;
+  transform: none;
+}
+
+[data-mode="rich"] .demo-chip {
+  animation: demoChipIn 260ms ease-out both;
+  animation-delay: calc(var(--demo-chip-index, 0) * 40ms);
+}
+
+@keyframes demoChipIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
