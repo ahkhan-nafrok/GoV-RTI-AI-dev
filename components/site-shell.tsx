@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-
+import { bandwidthEngine } from "@/lib/bandwidth/engine";
 const primaryLinks = [
   ["Home", "/"],
   ["Submit request", "/submit-request"],
@@ -57,38 +57,39 @@ function AuthControl() {
   const [name, setName] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/auth/me")
-      .then((r) => r.json())
-      .then((data: { loggedIn: boolean; name?: string }) => {
-        if (cancelled) return;
-        if (data.loggedIn) {
-          setStatus("loggedIn");
-          setName(data.name ?? null);
-        } else {
-          setStatus("loggedOut");
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setStatus("loggedOut");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+useEffect(() => {
+  let cancelled = false;
+  bandwidthEngine
+    .measureFetch("/api/auth/me")
+    .then(({ response }) => response.json())
+    .then((data: { loggedIn: boolean; name?: string }) => {
+      if (cancelled) return;
+      if (data.loggedIn) {
+        setStatus("loggedIn");
+        setName(data.name ?? null);
+      } else {
+        setStatus("loggedOut");
+      }
+    })
+    .catch(() => {
+      if (!cancelled) setStatus("loggedOut");
+    });
+  return () => {
+    cancelled = true;
+  };
+}, []);
 
-  async function logout() {
-    setLoggingOut(true);
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } finally {
-      setStatus("loggedOut");
-      setName(null);
-      setLoggingOut(false);
-      router.refresh();
-    }
+async function logout() {
+  setLoggingOut(true);
+  try {
+    await bandwidthEngine.measureFetch("/api/auth/logout", { method: "POST" });
+  } finally {
+    setStatus("loggedOut");
+    setName(null);
+    setLoggingOut(false);
+    router.refresh();
   }
+}
 
   if (status === "loading") return null;
 
@@ -154,11 +155,21 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-3">
           <AuthControl />
+          {/*
+            BADGE REMOVED: "BETA" previously sat next to Express here.
+            Per explicit decision, Express is the primary
+            differentiator, not a side experiment — a beta tag directly
+            undercut that framing. The link itself, active-state
+            highlighting, and route are unchanged; only the badge is
+            gone.
+          */}
           <Link
             href="/express"
-            className="rounded-full border border-[color:var(--color-navy)] px-3 py-1.5 text-xs font-semibold text-[color:var(--color-navy)] transition-colors hover:bg-[color:var(--color-navy-soft)]"
+            className={`rounded-full border border-[color:var(--color-navy)] px-3 py-1.5 text-xs font-semibold text-[color:var(--color-navy)] transition-colors hover:bg-[color:var(--color-navy-soft)] ${
+              pathname?.startsWith("/express") ? "bg-[color:var(--color-navy-soft)]" : ""
+            }`}
           >
-            Express <span className="ml-1 text-[10px] text-[color:var(--color-saffron)]">BETA</span>
+            Express
           </Link>
         </div>
       </div>
