@@ -3,43 +3,37 @@
  *
  * Layer 1 — Signal Collection, per DUAL_UI_BANDWIDTH_ENGINE.md §3.1.
  *
- * Primary signal is real network timing around actual fetch() calls,
- * not navigator.connection (unsupported on Safari/iOS, so it can never
- * be the load-bearing signal — used only as a secondary hint here,
- * exactly per spec).
+ * FIX (throughput-null bug, earlier pass): Infinity fallback removed;
+ * null now means genuinely unmeasurable.
  *
- * FIX (throughput-null bug, earlier pass): throughput was previously
- * computed from the Content-Length response header alone, falling back
- * to Number.POSITIVE_INFINITY whenever that header was absent — broke
- * every downgrade vote. Fixed by falling back to
- * response.clone().arrayBuffer() and reporting null (not Infinity)
- * when byte count still can't be determined.
+ * FIX (probe-staleness bug, earlier pass): MIN_RELIABLE_BYTES gates
+ * when the probe-staleness clock resets, so tiny fetches like
+ * /api/auth/me can't indefinitely defer the recovery probe.
  *
- * FIX (this pass — real bug, found via live testing): after a correct
- * 3G downgrade, switching back to a fast connection never surfaced the
- * "Better connection detected" upgrade prompt during normal browsing.
- * Root cause: lastMeasurementAt (the staleness clock gating the
- * no-server-call probe fallback) was reset by EVERY measured fetch,
- * including tiny ones like /api/auth/me (~60-80 byte JSON response).
- * A tiny payload transferred in a few ms computes an artificially LOW
- * throughput (e.g. ~80 Kbps) purely because there isn't enough data to
- * overcome fixed round-trip overhead in that window — not because the
- * connection is actually slow. That reading is too small in both
- * throughput and RTT to satisfy either zone's both-conditions rule, so
- * it correctly votes null on its own (harmless) — but it still reset
- * the "a real server call just happened" clock, which meant normal
- * navigation (frequently hitting /api/auth/me on page mount) kept
- * pushing the 30s-idle probe further and further out. The probe is the
- * one measurement reliably sized (8KB, explicit Content-Length) to
- * produce a genuine rich-vote on a fast connection — casual browsing
- * could indefinitely prevent it from ever firing.
+ * FIX (this pass — real bug, found via production telemetry after the
+ * Edge-runtime change): the previous fix only gated the STALENESS
+ * CLOCK, not the vote itself. voteFromSignal() was still receiving a
+ * computed throughputKbps for tiny responses (e.g. /api/auth/me,
+ * ~60-80 bytes). A near-zero byte count divided by even a modest
+ * elapsed time (cold-start latency, not real slowness) computes an
+ * artificially near-zero throughput — e.g. production logs showed
+ * "throughputKbps: 0, rttMs: 739" and "throughputKbps: 1, rttMs: 923"
+ * on a fresh, unthrottled session. Both numbers independently satisfy
+ * voteFromSignal()'s bothLight check (throughput < 500 AND rtt > 600),
+ * so these tiny, overhead-dominated signals were silently downgrading
+ * fresh Rich sessions to Light immediately — before the app ever had a
+ * chance to show Rich on a genuinely fast connection, and completely
+ * independent of any real 3G/throttle testing.
  *
- * Fix: only treat a measurement as "informative enough to reset the
- * staleness clock" once its response is at least MIN_RELIABLE_BYTES.
- * Tiny calls still produce real signals — RTT-driven downgrade
- * detection is completely unaffected, since that path never reads
- * lastMeasurementAt — they just stop silently deferring the one
- * measurement capable of triggering recovery.
+ * Fix: only compute a real throughputKbps for responses at least
+ * MIN_RELIABLE_BYTES in size. Below that, throughputKbps is null —
+ * exactly like the "couldn't determine byte count" case — so
+ * voteFromSignal() correctly treats it as "no vote" rather than a
+ * false downgrade. RTT-only detection of a genuinely bad connection
+ * still works fine for any substantive request (the 8KB probe,
+ * case-history, case-status, etc.) — only tiny, overhead-dominated
+ * calls are excluded from voting, which is exactly the class of
+ * request too small to say anything meaningful about real throughput.
  */
 
 import { TIMING, type Signal } from "./types";
@@ -49,11 +43,11 @@ let lastMeasurementAt = 0;
 
 /**
  * Below this size, a computed throughput figure is dominated by fixed
- * round-trip overhead rather than actual transfer speed and is too
- * unreliable to count as "a real measurement just happened" for probe
- * staleness purposes. 512 bytes comfortably excludes small JSON
- * endpoints like /api/auth/me while including the 8KB probe and most
- * substantive API responses (case-history, case-status, etc.).
+ * round-trip overhead rather than actual transfer speed. Used to gate
+ * BOTH the probe-staleness clock (earlier fix) AND now the
+ * throughputKbps computation itself (this fix) — a signal built on an
+ * unreliable throughput figure shouldn't be allowed to vote at all,
+ * not just be excluded from resetting the staleness clock.
  */
 const MIN_RELIABLE_BYTES = 512;
 
@@ -68,27 +62,11 @@ function getConnectionHint(): { saveData: boolean; effectiveType: string | null 
   };
 }
 
-/**
- * Wraps a fetch-like call, timing it and deriving a throughput/RTT
- * signal from the response. Concurrency-guarded: only one measurement
- * in flight at a time — rapid multi-click doesn't queue multiple
- * races, later actions during an in-flight measurement simply don't
- * trigger a new one (they still get their real response, just don't
- * produce a second signal).
- *
- * Guard rule (spec): callers must check source !== 'manual'/'judge'
- * BEFORE calling this — a locked session should show zero measurement
- * activity. This function does not know about lock state itself; see
- * engine.ts's measureFetch(), which is the actual call site consumers
- * should use.
- */
 export async function timedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<{ response: Response; signal: Signal | null }> {
   const { saveData, effectiveType } = getConnectionHint();
-  void effectiveType; // secondary hint only, never the sole signal per spec — not used in the vote today
+  void effectiveType;
 
   if (measurementInFlight) {
-    // Another measurement is already running — just perform the fetch
-    // without producing a competing signal.
     const response = await fetch(input, init);
     return { response, signal: null };
   }
@@ -107,12 +85,6 @@ export async function timedFetch(input: RequestInfo | URL, init?: RequestInit): 
     }
 
     if (responseBytes === 0) {
-      // Content-Length is frequently absent (dev/Turbopack, chunked
-      // responses) or unreliable (gzip reports compressed size).
-      // Measure the real decoded body size instead of assuming
-      // infinite throughput. Clone so the caller's own
-      // response.json()/text() downstream still works on the
-      // original, unconsumed body.
       try {
         const buf = await response.clone().arrayBuffer();
         responseBytes = buf.byteLength;
@@ -121,7 +93,17 @@ export async function timedFetch(input: RequestInfo | URL, init?: RequestInit): 
       }
     }
 
-    const throughputKbps = responseBytes > 0 ? (responseBytes * 8) / (elapsedMs / 1000) / 1000 : null;
+    // FIX: only a response big enough to be a trustworthy sample gets
+    // a real throughputKbps. Below MIN_RELIABLE_BYTES, the number is
+    // dominated by fixed overhead (cold starts, TLS, routing) rather
+    // than actual transfer speed — reporting null here (not a
+    // misleadingly low number) is what stops these signals from
+    // casting a false "light" vote. See file header for the specific
+    // production log lines this was found from.
+    const throughputKbps =
+      responseBytes >= MIN_RELIABLE_BYTES
+        ? (responseBytes * 8) / (elapsedMs / 1000) / 1000
+        : null;
 
     const signal: Signal = {
       throughputKbps,
@@ -130,11 +112,6 @@ export async function timedFetch(input: RequestInfo | URL, init?: RequestInit): 
       at: Date.now(),
     };
 
-    // FIX: only reset the probe-staleness clock on a response large
-    // enough to be a trustworthy sample. See file header for why tiny
-    // responses (e.g. /api/auth/me) would otherwise indefinitely defer
-    // the one measurement (the probe) reliably sized to detect
-    // recovery to a fast connection.
     if (responseBytes >= MIN_RELIABLE_BYTES) {
       lastMeasurementAt = Date.now();
     }
@@ -150,13 +127,6 @@ export function timeSinceLastMeasurementMs(): number {
   return Date.now() - lastMeasurementAt;
 }
 
-/**
- * No-server-call fallback (spec): if nothing RELIABLE has happened in
- * ~30s, fire a small fixed-size probe asset in the background. Needed
- * for pure client-side transitions that never hit the server, and now
- * also the backstop for "the user's real traffic was all too small to
- * measure with" — see the MIN_RELIABLE_BYTES fix above.
- */
 export async function fireProbeIfStale(): Promise<Signal | null> {
   if (timeSinceLastMeasurementMs() < TIMING.probeIntervalMs) return null;
   if (measurementInFlight) return null;
