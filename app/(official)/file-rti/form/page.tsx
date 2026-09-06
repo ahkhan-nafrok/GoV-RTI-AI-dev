@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
-import { OfficialSiteShell } from "@/components/official/site-shell";
+import { AppShell, Breadcrumbs } from "@/components/site-shell";
 import { EmptyState } from "@/components/ui";
 import { getSession } from "@/lib/auth/session";
 import { getFilingContext, FileRtiNotFoundError } from "@/lib/services/fileRtiService";
 import { FileRtiFormClient } from "@/components/official/file-rti-form-client";
 
+/** SHELL SWAP: OfficialSiteShell -> AppShell. Logic unchanged. */
 export default async function FileRtiForm({
   searchParams,
 }: {
@@ -23,17 +24,19 @@ export default async function FileRtiForm({
   } catch (error) {
     if (error instanceof FileRtiNotFoundError) {
       return (
-        <OfficialSiteShell>
+        <AppShell>
+          <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "File RTI", href: "/file-rti" }, { label: "Application" }]} />
           <EmptyState title="We couldn't find that request">{error.message}</EmptyState>
-        </OfficialSiteShell>
+        </AppShell>
       );
     }
     throw error;
   }
 
   return (
-    <OfficialSiteShell>
+    <AppShell>
+      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "File RTI", href: "/file-rti" }, { label: "Application" }]} />
       <FileRtiFormClient journeyId={journeyId} citizenName={session.name} />
-    </OfficialSiteShell>
+    </AppShell>
   );
 }
