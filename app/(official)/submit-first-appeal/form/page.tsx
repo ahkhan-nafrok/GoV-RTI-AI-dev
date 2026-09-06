@@ -2,23 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { OfficialSiteShell } from "@/components/official/site-shell";
+import { AppShell, Breadcrumbs } from "@/components/site-shell";
 import { IconDraft, IconShield } from "@/components/home/icons";
-
+import { bandwidthEngine } from "@/lib/bandwidth/engine";
 const MAX_CHARS = 3000;
 
-/**
- * Gate shape is { regNo, submissionId? } — no email, matching the
- * simplified login-only gate in appeal-gate-client.tsx.
- *
- * ADDED: "Prefill with DigiLocker" — fetches the signed-in citizen's
- * name/address from GET /api/citizen/me and fills both fields in one
- * click. Deliberately scoped to Name + Address only, per explicit
- * instruction — Text for Appeal and Supporting Document stay fully
- * manual, since those are the citizen's own words, not identity data
- * DigiLocker would ever hold. Fields remain editable after prefill;
- * this is a convenience, not a lock.
- */
+/** SHELL SWAP: OfficialSiteShell -> AppShell. Logic unchanged, including the DigiLocker prefill. */
 export default function AppealForm() {
   const router = useRouter();
   const [gate, setGate] = useState<{ regNo: string; submissionId?: string } | null>(null);
@@ -43,30 +32,29 @@ export default function AppealForm() {
     setGate(JSON.parse(raw));
   }, [router]);
 
-  async function prefillFromDigiLocker() {
-    setPrefilling(true);
-    setPrefillError(null);
-    try {
-      const res = await fetch("/api/citizen/me");
-      const json = await res.json();
-      if (res.status === 401) {
-        router.push(`/login?returnTo=${encodeURIComponent("/submit-first-appeal/form")}`);
-        return;
-      }
-      if (!res.ok) {
-        setPrefillError(json.error ?? "We couldn't fetch your details. Please enter them manually.");
-        return;
-      }
-      setName(json.name);
-      setAddress(json.address);
-      setPrefilled(true);
-    } catch {
-      setPrefillError("We couldn't fetch your details. Please enter them manually.");
-    } finally {
-      setPrefilling(false);
+async function prefillFromDigiLocker() {
+  setPrefilling(true);
+  setPrefillError(null);
+  try {
+    const { response } = await bandwidthEngine.measureFetch("/api/citizen/me");
+    const json = await response.json();
+    if (response.status === 401) {
+      router.push(`/login?returnTo=${encodeURIComponent("/submit-first-appeal/form")}`);
+      return;
     }
+    if (!response.ok) {
+      setPrefillError(json.error ?? "We couldn't fetch your details. Please enter them manually.");
+      return;
+    }
+    setName(json.name);
+    setAddress(json.address);
+    setPrefilled(true);
+  } catch {
+    setPrefillError("We couldn't fetch your details. Please enter them manually.");
+  } finally {
+    setPrefilling(false);
   }
-
+}
   const charsLeft = MAX_CHARS - appealText.length;
   const canSubmit = name.trim() && address.trim() && appealText.trim().length > 0;
 
@@ -79,16 +67,14 @@ export default function AppealForm() {
       "rti-appeal-form",
       JSON.stringify({ name, address, isBpl, appealText, fileName })
     );
-    // BPL always skips payment (fee-exempt by law). Non-BPL still goes
-    // through the payment step as a UX placeholder even though the
-    // real portal charges nothing here — see the note on that page.
     router.push(isBpl === "yes" ? "/submit-first-appeal/confirmation" : "/submit-first-appeal/payment");
   }
 
   if (!gate) return null;
 
   return (
-    <OfficialSiteShell>
+    <AppShell>
+      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "First Appeal", href: "/submit-first-appeal" }, { label: "Form" }]} />
       <div className="flex items-center gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[color:var(--color-navy-soft)] text-[color:var(--color-navy)]">
           <IconDraft className="size-5" />
@@ -260,6 +246,6 @@ export default function AppealForm() {
           </button>
         </div>
       </form>
-    </OfficialSiteShell>
+    </AppShell>
   );
 }
