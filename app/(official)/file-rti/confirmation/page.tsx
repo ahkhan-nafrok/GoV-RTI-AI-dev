@@ -2,20 +2,20 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
-import { OfficialSiteShell } from "@/components/official/site-shell";
-import { ErrorState } from "@/components/ui";
+import { AppShell, Breadcrumbs } from "@/components/site-shell";
+import { ErrorState, MODE_CLASSES } from "@/components/ui";
 import { IconCheck } from "@/components/home/icons";
+import { bandwidthEngine } from "@/lib/bandwidth/engine";
 
 type FormBridge = { journeyId: string; applicationText: string };
 
 /**
- * Unlike submit-first-appeal's confirmation page — which only ever
- * generated a random reg-no client-side and never touched the DB —
- * this one actually calls POST /api/file-rti/submit, which is
- * session-gated server-side and writes a real submissions row via
- * fileRtiService.submitFiling(). Idempotent: a refresh of this page
- * re-POSTs the same journeyId/applicationText and gets back the same
- * registration number instead of minting a second one.
+ * INSTRUMENTED — this is the actual RTI filing action, the single
+ * highest-value call in the whole app to measure: it's the heaviest
+ * meaningful payload a citizen triggers, and the one action where a
+ * bad connection actually matters most (a citizen mid-filing on a
+ * flaky connection is exactly who Light mode exists to protect).
+ * Logic unchanged — still idempotent via journeyId/applicationText.
  */
 function ConfirmationContent() {
   const router = useRouter();
@@ -36,18 +36,19 @@ function ConfirmationContent() {
     }
     const form = JSON.parse(raw) as FormBridge;
 
-    fetch("/api/file-rti/submit", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ journeyId: form.journeyId, applicationText: form.applicationText }),
-    })
-      .then(async (res) => {
-        const json = await res.json();
-        if (res.status === 401) {
+    bandwidthEngine
+      .measureFetch("/api/file-rti/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ journeyId: form.journeyId, applicationText: form.applicationText }),
+      })
+      .then(async ({ response }) => {
+        const json = await response.json();
+        if (response.status === 401) {
           router.replace(`/login?returnTo=${encodeURIComponent(`/file-rti/confirmation?journeyId=${journeyId}`)}`);
           return;
         }
-        if (!res.ok) {
+        if (!response.ok) {
           setState({ status: "error", message: json.error ?? "We couldn't file this. Please try again." });
           return;
         }
@@ -61,23 +62,24 @@ function ConfirmationContent() {
 
   if (state.status === "loading") {
     return (
-      <OfficialSiteShell>
+      <AppShell>
         <p className="text-center text-sm text-[color:var(--color-ink-soft)]">Filing your application…</p>
-      </OfficialSiteShell>
+      </AppShell>
     );
   }
 
   if (state.status === "error") {
     return (
-      <OfficialSiteShell>
+      <AppShell>
         <ErrorState>{state.message}</ErrorState>
-      </OfficialSiteShell>
+      </AppShell>
     );
   }
 
   return (
-    <OfficialSiteShell>
-      <div className="rounded-2xl border border-[color:var(--color-ashoka)]/20 bg-[color:var(--color-ashoka-soft)] p-8 text-center shadow-sm">
+    <AppShell>
+      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "File RTI", href: "/file-rti" }, { label: "Confirmation" }]} />
+   <div className={`rounded-2xl border border-[color:var(--color-ashoka)]/20 bg-[color:var(--color-ashoka-soft)] p-8 text-center ${MODE_CLASSES.surfaceShadow}`}>
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-[color:var(--color-ashoka)] text-white">
           <IconCheck className="size-7" />
         </span>
@@ -112,7 +114,7 @@ function ConfirmationContent() {
           Return Home
         </a>
       </div>
-    </OfficialSiteShell>
+    </AppShell>
   );
 }
 
