@@ -4,9 +4,18 @@ import { getSession } from "@/lib/auth/session";
 import { getExpressDraft, ExpressNotFoundError } from "@/lib/services/expressService";
 import { getAuthorityById } from "@/lib/authorities/search";
 import { getDocumentChecklist } from "@/lib/content/document-checklists";
-import { ExpressSiteShell } from "@/components/express/ExpressSiteShell";
+import { AppShell, Breadcrumbs } from "@/components/site-shell";
+import { ExpressStageIndicator } from "@/components/express/ExpressStageIndicator";
 import { ExpressFileFormClient } from "@/components/express/ExpressFileFormClient";
 
+/**
+ * SHELL SWAP: ExpressSiteShell -> AppShell + ExpressStageIndicator.
+ * citizenName is no longer passed to the shell (AppShell's own
+ * AuthControl already shows "Signed in as X" globally) — it's still
+ * passed to ExpressFileFormClient, which shows its own inline eyebrow,
+ * matching Official's file-rti-form-client.tsx pattern. Logic
+ * unchanged.
+ */
 export default async function ExpressFileEntry({
   params,
 }: {
@@ -25,9 +34,11 @@ export default async function ExpressFileEntry({
   } catch (error) {
     if (error instanceof ExpressNotFoundError) {
       return (
-        <ExpressSiteShell stage="file" citizenName={session.name}>
-          <p className="text-sm text-slate-600">We couldn&apos;t find that draft. Start a new one from Express.</p>
-        </ExpressSiteShell>
+        <AppShell>
+          <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Express", href: "/express" }, { label: "Applicant" }]} />
+          <ExpressStageIndicator stage="file" />
+          <p className="text-sm text-[color:var(--color-ink-soft)]">We couldn&apos;t find that draft. Start a new one from Express.</p>
+        </AppShell>
       );
     }
     throw error;
@@ -40,7 +51,9 @@ export default async function ExpressFileEntry({
   const checklist = getDocumentChecklist(draft.authorityId);
 
   return (
-    <ExpressSiteShell stage="file" citizenName={session.name}>
+    <AppShell>
+      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Express", href: "/express" }, { label: "Applicant" }]} />
+      <ExpressStageIndicator stage="file" />
       <ExpressFileFormClient
         draftId={id}
         authorityName={authority?.name ?? draft.authorityId}
@@ -49,6 +62,6 @@ export default async function ExpressFileEntry({
         initialAddress={draft.applicantAddress ?? ""}
         citizenName={session.name}
       />
-    </ExpressSiteShell>
+    </AppShell>
   );
 }
