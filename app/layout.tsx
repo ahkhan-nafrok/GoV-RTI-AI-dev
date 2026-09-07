@@ -8,6 +8,8 @@ import { LanguageInitScript } from "@/components/i18n/LanguageInitScript";
 import { TextSizeInitScript } from "@/components/text-size/TextSizeInitScript";
 import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
 import { TopUtilityBar } from "@/components/site-shell";
+import { PageTransitionOverlay } from "@/components/loading/PageTransitionOverlay";
+import { HackathonDisclosureCard } from "@/components/onboarding/HackathonDisclosureCard";
 /**
  * REDESIGN PASS — font set replaced for Rich mode only. Inter (the
  * previous Rich body font) is dropped entirely since nothing still
@@ -58,19 +60,13 @@ export const metadata: Metadata = {
 };
 
 /**
- * LanguageProvider now wraps TopUtilityBar AND {children} together —
- * this is the fix for language switching needing a manual refresh.
- * Previously useLanguage() was a plain hook: TopUtilityBar, HeroSection,
- * and RtiQueryCard each held their own independent copy of `lang`, so
- * clicking a language button only updated TopUtilityBar's own state.
- * Wrapping both under one Provider means every consumer reads the
- * same shared value and re-renders together the instant it changes.
- *
- * Server Components (the page tree under {children}) can still be
- * passed as `children` into a Client Component boundary like
- * LanguageProvider — this is a supported React/Next.js pattern, not a
- * workaround; it does not force the whole page tree to become client
- * components.
+ * PageTransitionOverlay mounted as a sibling near BandwidthRuntime,
+ * not nested inside LanguageProvider — it doesn't read language state,
+ * no reason to couple it to that boundary. It reads useBandwidthMode()
+ * the same way ThemeToggle does elsewhere in the app (module-level
+ * subscription, not React context, so JSX nesting order relative to
+ * BandwidthRuntime doesn't matter here — confirmed by ThemeToggle
+ * already working the same way deep inside SiteHeader).
  */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -85,6 +81,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <LanguageInitScript />
         <TextSizeInitScript />
         <BandwidthRuntime />
+        <PageTransitionOverlay />
+        <HackathonDisclosureCard />
         <LanguageProvider>
           <TopUtilityBar />
           {children}
