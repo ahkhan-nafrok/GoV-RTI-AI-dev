@@ -529,3 +529,46 @@ body {
   background: var(--color-paper-raised);
   background-image: none;
 }
+/* ============================================================
+ * TEXT SIZE (global, independent of data-mode/data-theme/data-lang).
+ * Scales root font-size — every rem-based measurement in the app
+ * inherits proportionally. "md" is the current default (100%, no
+ * rule needed). Percentages chosen conservatively (±12.5%) so layout
+ * doesn't break at "lg" on already-tight components.
+ * ============================================================ */
+html[data-text-size="sm"] {
+  font-size: 87.5%;
+}
+html[data-text-size="lg"] {
+  font-size: 112.5%;
+}
+
+/* ============================================================
+ * TOP UTILITY BAR (text size + language switcher), sits above the
+ * existing .site-header. Independent of data-mode — deliberately
+ * plain/flat in both Rich and Light so it never competes visually
+ * with the navbar's own gradient/pill treatment above it, and never
+ * needs a Light-specific override the way the navbar itself does.
+ * ============================================================ */
+.top-utility-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  padding: 0.35rem 1.25rem;
+  background: var(--color-paper);
+  border-bottom: 1px solid var(--color-border-warm);
+  font-size: 0.75rem;
+}
+
+.top-utility-bar button {
+  color: var(--color-ink-soft);
+}
+.top-utility-bar button:hover {
+  color: var(--color-ink);
+}
+.top-utility-bar button[aria-current="true"],
+.top-utility-bar button[aria-pressed="true"] {
+  color: var(--color-navy);
+  font-weight: 600;
+}
