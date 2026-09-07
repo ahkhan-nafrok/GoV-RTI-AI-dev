@@ -5,9 +5,9 @@ import { useEffect, useState } from "react";
 import { AppShell, Breadcrumbs } from "@/components/site-shell";
 import { IconDraft, IconShield } from "@/components/home/icons";
 import { bandwidthEngine } from "@/lib/bandwidth/engine";
+import { MODE_CLASSES } from "@/components/ui";
 const MAX_CHARS = 3000;
 
-/** SHELL SWAP: OfficialSiteShell -> AppShell. Logic unchanged, including the DigiLocker prefill. */
 export default function AppealForm() {
   const router = useRouter();
   const [gate, setGate] = useState<{ regNo: string; submissionId?: string } | null>(null);
@@ -32,29 +32,29 @@ export default function AppealForm() {
     setGate(JSON.parse(raw));
   }, [router]);
 
-async function prefillFromDigiLocker() {
-  setPrefilling(true);
-  setPrefillError(null);
-  try {
-    const { response } = await bandwidthEngine.measureFetch("/api/citizen/me");
-    const json = await response.json();
-    if (response.status === 401) {
-      router.push(`/login?returnTo=${encodeURIComponent("/submit-first-appeal/form")}`);
-      return;
+  async function prefillFromDigiLocker() {
+    setPrefilling(true);
+    setPrefillError(null);
+    try {
+      const { response } = await bandwidthEngine.measureFetch("/api/citizen/me");
+      const json = await response.json();
+      if (response.status === 401) {
+        router.push(`/login?returnTo=${encodeURIComponent("/submit-first-appeal/form")}`);
+        return;
+      }
+      if (!response.ok) {
+        setPrefillError(json.error ?? "We couldn't fetch your details. Please enter them manually.");
+        return;
+      }
+      setName(json.name);
+      setAddress(json.address);
+      setPrefilled(true);
+    } catch {
+      setPrefillError("We couldn't fetch your details. Please enter them manually.");
+    } finally {
+      setPrefilling(false);
     }
-    if (!response.ok) {
-      setPrefillError(json.error ?? "We couldn't fetch your details. Please enter them manually.");
-      return;
-    }
-    setName(json.name);
-    setAddress(json.address);
-    setPrefilled(true);
-  } catch {
-    setPrefillError("We couldn't fetch your details. Please enter them manually.");
-  } finally {
-    setPrefilling(false);
   }
-}
   const charsLeft = MAX_CHARS - appealText.length;
   const canSubmit = name.trim() && address.trim() && appealText.trim().length > 0;
 
@@ -100,7 +100,7 @@ async function prefillFromDigiLocker() {
 
       <form
         onSubmit={handleSubmit}
-        className="mt-6 space-y-6 rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 shadow-sm sm:p-8"
+        className={`mt-6 space-y-6 rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 sm:p-8 ${MODE_CLASSES.surfaceShadow}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-[color:var(--color-border-warm)] bg-[color:var(--color-paper)] px-4 py-3">
           <p className="text-xs leading-5 text-[color:var(--color-ink-soft)]">
@@ -240,7 +240,7 @@ async function prefillFromDigiLocker() {
           </button>
           <button
             type="submit"
-            className="rounded-full bg-[color:var(--color-navy)] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)]"
+            className="gradient-cta-btn interactive-lift rounded-full px-6 py-3 text-sm font-semibold text-white transition-colors"
           >
             {isBpl === "yes" ? "Submit Appeal" : "Proceed to Payment"}
           </button>
