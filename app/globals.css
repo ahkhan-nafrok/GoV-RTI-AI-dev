@@ -5,63 +5,71 @@
 
   /* ============================================================
    * RICH MODE PALETTE (default token values — used when
-   * data-mode="rich" or unset). Unchanged from before.
+   * data-mode="rich" or unset).
+   *
+   * REDESIGN PASS: navy/saffron/ashoka/accent-blue token NAMES are
+   * unchanged (every component still reads the same --color-*
+   * variables — no component logic, JSX, or className touched for
+   * this), but the underlying hex values are remapped to a deep
+   * indigo-navy + violet identity. --color-saffron is the primary
+   * "brand highlight" role token (eyebrows, primary CTA) — it now
+   * resolves to violet instead of orange. --color-ashoka (success)
+   * and --color-accent-blue (info) keep their original hues, shifted
+   * slightly to sit in the same family as the new navy/violet base.
    * ============================================================ */
-  --color-ink: #10233F;
-  --color-ink-soft: #46586C;
-  --color-ink-faint: #7C8A9A;
+  --color-ink: #1C1B3A;
+  --color-ink-soft: #4A4966;
+  --color-ink-faint: #86859E;
 
-  --color-paper: #F7F9FC;
+  --color-paper: #F8F7FC;
   --color-paper-raised: #FFFFFF;
-  --color-paper-blue: #EEF3FA;
+  --color-paper-blue: #EEECFB;
 
-  --color-navy: #10233F;
-  --color-navy-hover: #0B1930;
-  --color-navy-soft: #E7ECF5;
+  --color-navy: #211D4E;
+  --color-navy-hover: #17143A;
+  --color-navy-soft: #E8E6FB;
 
-  --color-saffron: #C75B12;
-  --color-saffron-hover: #A94C0E;
-  --color-saffron-soft: #FBE4CC;
+  --color-saffron: #5750E8;
+  --color-saffron-hover: #443DCB;
+  --color-saffron-soft: #ECEAFE;
 
-  --color-ashoka: #146C43;
-  --color-ashoka-soft: #E1F3EA;
+  /* Real Indian-flag saffron — used ONLY by the tricolor rule/gradient
+     elements below. Kept separate from --color-saffron (the brand
+     accent token, intentionally violet in Rich) so the flag-colored
+     stripes stay correctly orange without recoloring buttons, eyebrow
+     text, or the navbar. */
+  --color-flag-saffron: #FF9933;
 
-  --color-accent-blue: #2C4C8C;
-  --color-accent-blue-soft: #E4EAF6;
+  --color-ashoka: #158F52;
+  --color-ashoka-soft: #E1F5EA;
 
-  --color-alert: #92600E;
-  --color-alert-soft: #FCEACB;
+  --color-accent-blue: #2F5FE0;
+  --color-accent-blue-soft: #E8EEFE;
 
-  --color-error: #B3261E;
-  --color-error-soft: #FBE7E5;
+  --color-alert: #A5590C;
+  --color-alert-soft: #FCEBD2;
 
-  --color-border-warm: #E2E8F0;
+  --color-error: #C0392B;
+  --color-error-soft: #FBE7E4;
+
+  --color-border-warm: #E5E3F3;
 
   --radius-card: 1rem;
   --radius-pill: 999px;
+--gradient-navbar: linear-gradient(120deg, #1B1740 0%, #322B85 48%, #5750E8 100%);
+  /* NEW — gradient tokens, Rich-only in practice (see the
+     [data-mode="rich"] utility classes below that reference them).
+     Kept as plain custom properties here so nothing outside
+     data-mode="rich" ever picks them up accidentally. */
+  --gradient-header: linear-gradient(135deg, #FFFFFF 0%, #F3F1FC 60%, #ECEAFE 100%);
+  --gradient-footer: linear-gradient(160deg, #211D4E 0%, #17143A 100%);
+  --gradient-cta: linear-gradient(135deg, #453DCB 0%, #5750E8 55%, #7A72F5 100%);
+  --gradient-cta-hover: linear-gradient(135deg, #3A339E 0%, #443DCB 55%, #5750E8 100%);
 }
 
 /*
  * ============================================================
- * LIGHT MODE — full government-portal replica palette.
- *
- * DECISION (overrides the earlier "unified skin" plan in
- * DUAL_UI_BANDWIDTH_ENGINE.md §1): Light now deliberately looks like
- * the old rtionline.gov.in-style navy replica — flat navy header
- * tones, sharp corners, dense system-serif-adjacent typography, no
- * soft pastel card backgrounds. Rich keeps the current unified
- * identity untouched. This is implemented as CSS variable overrides
- * scoped to [data-mode="light"], NOT duplicated components — every
- * component still reads the same --color-* variable names, so no
- * component logic, JSX, or class list changes anywhere in the app.
- * This is what keeps two visual identities from requiring two
- * component trees.
- *
- * Every token below intentionally has a LOWER visual "richness" than
- * its Rich equivalent: flatter blues/greys instead of soft
- * saffron/ashoka pastels, since Light's whole purpose is to look and
- * load like a barebones government form, not a softened version of
- * the modern shell.
+ * LIGHT MODE — UNCHANGED. Not touched by this redesign pass.
  * ============================================================
  */
 [data-mode="light"] {
@@ -81,6 +89,10 @@
   --color-saffron-hover: #92400e;
   --color-saffron-soft: #fde68a;
 
+  /* Preserves Light's existing tricolor color exactly — unaffected by
+     this change. */
+  --color-flag-saffron: #b45309;
+
   --color-ashoka: #166534;
   --color-ashoka-soft: #dcfce7;
 
@@ -94,36 +106,38 @@
   --color-error-soft: #fee2e2;
 
   --color-border-warm: #b0b8c1;
-
-  /* Sharp corners, dense old-portal feel — overrides the rounded-xl/
-     rounded-2xl/rounded-full utility values used everywhere via CSS
-     custom-property-driven radius. See the border-radius override
-     block below for how this actually gets applied without touching
-     every component's className. */
 }
 
-/*
- * ------------------------------------------------------------
- * Font-loading strategy (unchanged mechanism, new intent):
- * Light now explicitly uses a plain serif-leaning system stack —
- * Georgia/Times-adjacent — to read as an old government form rather
- * than a modern product. Rich keeps the loaded Inter/IBM Plex Mono
- * webfonts exactly as before. next/font in app/layout.tsx is
- * untouched — this is still the "pragmatic" font strategy (§5),
- * just with a different Light-mode font CHOICE than before, not a
- * different loading mechanism.
- * ------------------------------------------------------------
- */
 body {
   font-family: ui-sans-serif, system-ui, sans-serif;
 }
-
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  overflow-x: hidden;
+}
 [data-mode="light"] body {
   font-family: Georgia, "Times New Roman", Times, serif;
 }
 
+/*
+ * REDESIGN PASS — Rich mode font identity:
+ * Manrope for h1/h2/h3 (display/heading weight), Noto Sans as the
+ * body/UI stack with Devanagari and Kannada companions in the SAME
+ * stack so Hindi/Kannada text (see the footer language switcher)
+ * falls through to a matching-weight, matching-metric glyph set
+ * instead of a mismatched system font. next/font/google loading
+ * mechanism in app/layout.tsx is unchanged — only which fonts are
+ * loaded and which CSS variables this file points to.
+ */
 [data-mode="rich"] body {
-  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-noto-sans), var(--font-noto-devanagari), var(--font-noto-kannada), ui-sans-serif, system-ui, sans-serif;
+}
+
+[data-mode="rich"] h1,
+[data-mode="rich"] h2,
+[data-mode="rich"] h3 {
+  font-family: var(--font-manrope), var(--font-noto-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
@@ -147,7 +161,7 @@ body {
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--color-saffron) 0 30%,
+    var(--color-flag-saffron) 0 30%,
     #ffffff 30% 70%,
     var(--color-ashoka) 70% 100%
   );
@@ -164,7 +178,7 @@ body {
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--color-saffron) 0 30%,
+    var(--color-flag-saffron) 0 30%,
     #ffffff 30% 70%,
     var(--color-ashoka) 70% 100%
   );
@@ -175,10 +189,6 @@ body {
   height: 4px;
 }
 
-/*
- * .font-mono-num — Light uses plain system monospace (unchanged
- * intent), Rich opts into the loaded IBM Plex Mono variable.
- */
 .font-mono-num {
   font-family: ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
@@ -205,27 +215,12 @@ body {
   }
 }
 
-/*
- * Bandwidth engine — mode-driven motion kill. Unchanged.
- */
 [data-mode="light"] * {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
 
-/*
- * ============================================================
- * NEW — Light-mode structural flattening.
- *
- * This is what makes Light read as a distinct old-portal replica
- * rather than just a recolored Rich: sharp corners everywhere, denser
- * borders, no rounded pill buttons. Targets Tailwind's arbitrary
- * radius utility classes directly via attribute-independent selectors
- * so it applies globally without touching a single component's
- * className list.
- * ============================================================
- */
 [data-mode="light"] .rounded-full,
 [data-mode="light"] [class*="rounded-2xl"],
 [data-mode="light"] [class*="rounded-xl"],
@@ -241,12 +236,10 @@ body {
   border-radius: 2px !important;
 }
 
-/* Flat, denser borders on every card-like container in Light. */
 [data-mode="light"] [class*="border"] {
   border-width: 1px;
 }
 
-/* Mode-gated utility classes — unchanged mechanism from before. */
 .surface-shadow {
   box-shadow: none;
 }
@@ -306,4 +299,159 @@ body {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/*
+ * ============================================================
+ * NEW — gradient utility classes (redesign pass).
+ *
+ * Pattern matches every other mode-gated utility already in this
+ * file (.surface-shadow, .modal-pop, etc.): a flat default, a Rich
+ * override that turns on the gradient, and an explicit Light reset
+ * that reproduces exactly what the un-classed element looked like
+ * before this class existed. This is what keeps these classes safe
+ * to add to shared components without touching Light's appearance
+ * even by one pixel.
+ * ============================================================
+ */
+
+.gradient-header {
+  background: var(--color-paper-raised);
+}
+[data-mode="rich"] .gradient-header {
+  background-image: var(--gradient-header);
+}
+[data-mode="light"] .gradient-header {
+  background: var(--color-paper-raised);
+  background-image: none;
+}
+
+.gradient-footer {
+  background: var(--color-navy);
+}
+[data-mode="rich"] .gradient-footer {
+  background-image: var(--gradient-footer);
+}
+[data-mode="light"] .gradient-footer {
+  background: var(--color-navy);
+  background-image: none;
+}
+
+/* Drop-in replacement for the old bg-[color:var(--color-navy)]
+   hover:bg-[color:var(--color-navy-hover)] pattern used on every
+   primary CTA. In Light this resolves to that exact same solid
+   navy / navy-hover pair — byte-identical to pre-redesign behavior. */
+.gradient-cta-btn {
+  background: var(--color-navy);
+}
+.gradient-cta-btn:hover {
+  background: var(--color-navy-hover);
+}
+[data-mode="rich"] .gradient-cta-btn {
+  background-image: var(--gradient-cta);
+}
+[data-mode="rich"] .gradient-cta-btn:hover {
+  background-image: var(--gradient-cta-hover);
+}
+[data-mode="light"] .gradient-cta-btn {
+  background: var(--color-navy);
+  background-image: none;
+}
+[data-mode="light"] .gradient-cta-btn:hover {
+  background: var(--color-navy-hover);
+  background-image: none;
+}
+/* ============================================================
+ * NAVBAR REDESIGN (Rich only).
+ *
+ * Light mode is untouched — every rule below is gated by
+ * [data-mode="rich"], scoped to .site-header. Nothing forks markup:
+ * SiteHeader renders identical JSX in both modes; only which CSS
+ * custom properties resolve inside this subtree changes — same
+ * pattern as gradient-cta-btn above.
+ * ============================================================ */
+
+[data-mode="rich"] .site-header {
+  background-image: var(--gradient-navbar);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+
+  /* Every text/icon/border color already used inside SiteHeader
+     reads one of these variables. Redefining them here flips the
+     whole header white-on-purple automatically — including the
+     ChakraMark logo icon, since its stroke uses currentColor driven
+     by the same text-color utility. */
+  --color-ink: #ffffff;
+  --color-ink-soft: rgba(255, 255, 255, 0.82);
+  --color-ink-faint: rgba(255, 255, 255, 0.6);
+  --color-navy: #ffffff;
+  --color-navy-hover: rgba(255, 255, 255, 0.85);
+  --color-navy-soft: rgba(255, 255, 255, 0.16);
+  --color-border-warm: rgba(255, 255, 255, 0.3);
+}
+
+/* Tighter nav spacing once pills get their own padding (below) —
+   only in Rich; Light keeps the original gap-x-6 untouched. */
+[data-mode="rich"] .site-header nav {
+  column-gap: 0.4rem;
+  row-gap: 0.5rem;
+}
+
+/* Active-link underline: same .tricolor-rule element, but its
+   saffron/white/ashoka gradient would nearly vanish against purple,
+   so it's swapped for a plain white bar inside the header only. */
+[data-mode="rich"] .site-header .tricolor-rule {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+/* Nav-link pill treatment. */
+[data-mode="rich"] .site-header .site-nav-link {
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+}
+[data-mode="rich"] .site-header .site-nav-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+[data-mode="rich"] .site-header .site-nav-link--active {
+  background: rgba(255, 255, 255, 0.18);
+}
+[data-mode="rich"] .site-header .site-nav-link--active:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* Express — the header's one CTA — becomes a solid white pill with
+   deep-navy text, standing apart from Login's ghost treatment.
+   #211D4E is hardcoded deliberately: --color-navy itself is
+   overridden to white inside this scope, so it can no longer supply
+   "the dark color" for this one inverted element. */
+[data-mode="rich"] .site-header .site-header-cta {
+  background: #ffffff;
+  border-color: transparent;
+  color: #211D4E;
+}
+[data-mode="rich"] .site-header .site-header-cta:hover {
+  background: rgba(255, 255, 255, 0.88);
+}
+
+/* Full-width tricolor flourish along the header's bottom edge —
+   hidden by default, shown only in Rich. Safe to render this element
+   unconditionally in JSX since visibility is fully controlled here,
+   not by a mode branch in the component. */
+.header-accent-rich {
+  display: none;
+}
+[data-mode="rich"] .header-accent-rich {
+  display: block;
+}/* Hero background: Light keeps its existing subtle blue-to-paper
+   gradient exactly as before. Rich flattens to pure white per the
+   redesign — no gradient, no tint. */
+.hero-surface {
+  background: linear-gradient(to bottom, var(--color-paper-blue), var(--color-paper));
+}
+[data-mode="rich"] .hero-surface {
+  background: var(--color-paper-raised);
+  background-image: none;
+}
+[data-mode="light"] .hero-surface {
+  background: linear-gradient(to bottom, var(--color-paper-blue), var(--color-paper));
+  background-image: none;
 }
