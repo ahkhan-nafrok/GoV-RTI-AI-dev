@@ -17,20 +17,43 @@ function ChakraGlow(props: { className?: string }) {
   );
 }
 
+/**
+ * BUGFIX: the mobile background illustration was never actually
+ * hidden on desktop. `lg:hidden` and `.hero-img-light`/`.hero-img-dark`
+ * were on the SAME element. `.hero-img-light { display: block }` is
+ * defined in globals.css AFTER `@import "tailwindcss"`, so at equal
+ * specificity it wins the cascade over `lg:hidden`'s `display: none`
+ * regardless of viewport — the media query was always losing. Fix:
+ * `lg:hidden` now lives on a wrapping div with no competing custom
+ * class, so there's no collision left to lose. The light/dark toggle
+ * classes stay only on the children, scoped fully inside that
+ * mobile-only wrapper.
+ */
 export function HeroSection({ children }: { children: React.ReactNode }) {
   return (
-      <section className="hero-surface relative overflow-hidden border-b border-[color:var(--color-border-warm)]">
+    <section className="hero-surface relative overflow-hidden border-b border-[color:var(--color-border-warm)]">
       <ChakraGlow className="pointer-events-none absolute -left-20 top-6 hidden h-[420px] w-[420px] text-[color:var(--color-navy)] opacity-[0.05] lg:block" />
 
-      {/* Mobile: faded illustration behind the text */}
-      <Image
-        src="/parliament-hero.png"
-        alt=""
-        width={1785}
-        height={1035}
-        priority
-        className="pointer-events-none absolute -right-16 top-0 w-[85%] max-w-none opacity-[0.14] lg:hidden"
-      />
+      {/* Mobile: faded illustration behind the text. Wrapper carries
+          lg:hidden; children only carry the light/dark toggle. */}
+      <div className="pointer-events-none absolute -right-16 top-0 w-[85%] opacity-[0.14] lg:hidden">
+        <Image
+          src="/parliament-hero.png"
+          alt=""
+          width={1785}
+          height={1035}
+          priority
+          className="hero-img-light w-full max-w-none"
+        />
+        <Image
+          src="/parliament-hero-dark.png"
+          alt=""
+          width={1785}
+          height={1035}
+          priority
+          className="hero-img-dark w-full max-w-none"
+        />
+      </div>
 
       <div className="relative z-10 mx-auto grid max-w-7xl gap-10 px-5 pb-10 pt-12 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-6 lg:pb-16 lg:pt-16">
         <div>
@@ -54,15 +77,26 @@ export function HeroSection({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* Desktop: full illustration in its own column */}
-        <div className="relative hidden lg:block">
+        {/* Desktop: full illustration in its own column. This block
+            already had lg:hidden's opposite (hidden lg:block) on its
+            own wrapper, separate from hero-img-light/dark — that's
+            exactly why it never had this bug. */}
+        <div className="relative hidden aspect-[1785/1035] lg:block">
           <Image
             src="/parliament-hero.png"
             alt="Illustration of the Sansad Bhavan, the Parliament of India"
-            width={1785}
-            height={1035}
+            fill
             priority
-            className="w-full max-w-none scale-110"
+            sizes="(min-width: 1024px) 45vw, 0px"
+            className="hero-img-light max-w-none scale-110 object-contain"
+          />
+          <Image
+            src="/parliament-hero-dark.png"
+            alt="Illustration of the Sansad Bhavan, the Parliament of India"
+            fill
+            priority
+            sizes="(min-width: 1024px) 45vw, 0px"
+            className="hero-img-dark max-w-none scale-110 object-contain"
           />
         </div>
       </div>
@@ -71,7 +105,7 @@ export function HeroSection({ children }: { children: React.ReactNode }) {
         {children}
       </div>
 
-           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5 bg-gradient-to-r from-[color:var(--color-flag-saffron)] via-white to-[color:var(--color-ashoka)] opacity-60" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5 bg-gradient-to-r from-[color:var(--color-flag-saffron)] via-white to-[color:var(--color-ashoka)] opacity-60" />
     </section>
   );
 }
