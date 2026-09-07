@@ -1,6 +1,9 @@
 "use client";
 import { useBandwidthMode } from "@/lib/bandwidth/useBandwidthMode";
 import { useTheme } from "@/lib/theme/useTheme";
+import { useLanguage } from "@/lib/i18n/useLanguage";
+import { useTextSize } from "@/lib/text-size/useTextSize";
+import { LANGUAGES } from "@/lib/i18n/translations";
 import { IconSun, IconMoon } from "@/components/home/icons";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -140,6 +143,48 @@ function ThemeToggle() {
     </button>
   );
 }
+
+/**
+ * NEW — global utility bar: text size (A- A A+) and language switcher
+ * (English / हिन्दी / ಕನ್ನಡ). Deliberately NOT gated by bandwidth mode
+ * (unlike ThemeToggle) — text size and language are accessibility/
+ * reach features, not visual richness, so they must behave and render
+ * identically in Rich and Light. Mounted once in app/layout.tsx, above
+ * every page's own <SiteHeader />, rather than inside SiteHeader
+ * itself — pages in this app render SiteHeader individually rather
+ * than through a shared AppShell, so layout.tsx is the one place that
+ * reaches every page without touching each page file.
+ */
+export function TopUtilityBar() {
+  const { textSize, setTextSize } = useTextSize();
+  const { lang, setLang } = useLanguage();
+
+  return (
+    <div className="top-utility-bar">
+      <div className="flex items-center gap-1.5" role="group" aria-label="Text size">
+        <span className="text-[color:var(--color-ink-faint)]">Text size</span>
+        <button type="button" onClick={() => setTextSize("lg")} aria-pressed={textSize === "lg"}>
+          A+
+        </button>
+        <button type="button" onClick={() => setTextSize("md")} aria-pressed={textSize === "md"}>
+          A
+        </button>
+        <button type="button" onClick={() => setTextSize("sm")} aria-pressed={textSize === "sm"}>
+          A-
+        </button>
+      </div>
+      <div className="h-3 w-px bg-[color:var(--color-border-warm)]" aria-hidden="true" />
+      <div className="flex items-center gap-1.5" role="group" aria-label="Language">
+        {LANGUAGES.map(({ code, label }) => (
+          <button key={code} type="button" onClick={() => setLang(code)} aria-current={lang === code}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function SiteHeader() {
   const pathname = usePathname();
 
@@ -174,7 +219,22 @@ export function SiteHeader() {
           })}
         </nav>
 
-                <div className="flex items-center gap-3">
+                {/*
+          DESKTOP NAVBAR FIX: this group had no explicit flex `order`,
+          so it defaulted to 0 — the SAME value as the logo Link above
+          it. With three flex children (logo, nav, this group) and
+          `justify-between` on the parent, two order-0 items rendering
+          before the nav's `lg:order-2` put Login/Express/theme in the
+          visual middle of the header instead of anchored to the right
+          edge. `lg:order-3` puts this group after the nav at desktop
+          width; `lg:ml-auto` consumes all remaining flex space before
+          `justify-between` gets a say, so it stays pinned to the true
+          right edge even if the nav grows (e.g. a future 6th link).
+          Mobile is untouched: no lg: rule applies below that
+          breakpoint, so this group keeps its original default
+          position and gap-y wrapping exactly as before.
+        */}
+        <div className="flex items-center gap-3 lg:order-3 lg:ml-auto">
           <ThemeToggle />
           <AuthControl />
           <Link
