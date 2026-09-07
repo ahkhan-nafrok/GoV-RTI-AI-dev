@@ -52,46 +52,69 @@ const DEMO_PROMPTS: {
   text: string;
   icon: (props: SVGProps<SVGSVGElement>) => React.JSX.Element;
 }[] = [
-  {
-    label: "Passport delay",
-    text: "I applied for my passport renewal at the regional passport office about 45 days ago, but I still haven't received it and no one has told me why it's delayed.",
-    icon: IconPublicServices,
-  },
-  {
-    label: "PF withdrawal stuck",
-    text: "I submitted my PF withdrawal claim online over two months ago through the EPFO portal, but the status still shows pending and I haven't received any update or explanation.",
-    icon: IconPension,
-  },
-  {
-    label: "Pension delayed",
-    text: "My father's pension has not been credited into his bank account for the last two months, even though it was being paid regularly before that, and no one has explained the delay.",
-    icon: IconPension,
-  },
-  {
-    label: "Road repair status",
-    text: "The main road in our neighbourhood was approved for repair by the local authority last year, but the work still hasn't started and I want to understand what's holding it up.",
-    icon: IconRoad,
-  },
-  {
-    label: "Scholarship not received",
-    text: "I applied for a central government scholarship for my college fees around six months ago, but I haven't received the amount or any update on where my application currently stands.",
-    icon: IconEducation,
-  },
-  {
-    label: "Water supply issue",
-    text: "The water supply in our locality has become irregular over the past few months, and I want to know which department is responsible and what the official supply schedule is supposed to be.",
-    icon: IconWater,
-  },
-  {
-    label: "Service complaint (not RTI)",
-    text: "My train was delayed by almost six hours last week with no announcement or explanation, and despite raising a complaint, I still haven't received a refund or any response from the railways.",
-    icon: IconOther,
-  },
-  {
-    label: "Vague ask (uncertain verdict)",
-    text: "Something went wrong with how a government office handled my case a few months ago, and I still don't have a clear answer, so I want to understand what actually happened.",
-    icon: IconOther,
-  },
+{
+  label: "Passport delay",
+
+  text: "I applied for my passport renewal at the regional passport office around 45 days ago. I completed the application and submitted all the required documents, and the application was accepted without any issue. However, I still haven't received the renewed passport. The status has not clearly explained what is causing the delay, and I haven't received any communication telling me whether any verification or additional process is still pending. I want to know the current status of my application, what stage it is at, and the reason for the delay.",
+
+  icon: IconPublicServices,
+},
+
+{
+  label: "PF withdrawal stuck",
+
+  text: "I submitted an online PF withdrawal claim through the EPFO portal more than two months ago. The claim was submitted successfully and initially appeared to be under processing, but it has remained pending for a long time without any clear explanation. I have checked the portal several times, but there has been no meaningful update about what is holding up the claim or whether any action is required from my side. I want to know the current status of my claim, which office or department is handling it, and the reason it has not been processed yet.",
+
+  icon: IconPension,
+},
+
+{
+  label: "Pension delayed",
+
+  text: "My father has been receiving his pension regularly into his bank account, but for the last two months the pension has not been credited. There was no problem with the payments earlier, and we have not received any clear communication explaining why the payments have stopped. We have tried to find out whether there is any issue with his pension account or whether some verification is pending, but we have not been able to get a proper explanation. I want to know the official status of his pension payments, whether any payment has been released or withheld, and the reason for the delay.",
+
+  icon: IconPension,
+},
+
+{
+  label: "Road repair status",
+
+  text: "The main road in our neighbourhood was reportedly approved for repair by the local authority last year after residents raised concerns about its poor condition. We were told that repair work would be carried out, but several months have passed and there has been no visible progress at the site. The road continues to have potholes and becomes difficult to use during the rainy season. I want to know whether the repair work was officially sanctioned, what the approved scope and estimated cost of the work are, whether a contractor has been appointed, and why the work has not started yet.",
+
+  icon: IconRoad,
+},
+
+{
+  label: "Scholarship not received",
+
+  text: "I applied for a central government scholarship for my college fees about six months ago through the official scholarship portal. I submitted the required documents and completed the application process, but I have still not received the scholarship amount. The application status has not given me a clear explanation about what is happening, and I have not received any communication saying that my application was rejected or that additional documents are required. I want to know the current status of my application, whether it has been approved or rejected, whether the scholarship amount has been released, and if it has not been processed, what is causing the delay.",
+
+  icon: IconEducation,
+},
+
+{
+  label: "Water supply issue",
+
+  text: "The water supply in our locality has become increasingly irregular over the past few months. Some days we receive water only for a short period, while on other days there is no supply at all. Residents have been discussing the issue and trying to find out whether there is a maintenance problem, a change in the official supply schedule, or some other reason for the disruption. I want to know which government department or local authority is responsible for supplying water to our area, what the officially approved supply schedule is, and whether there are any records or notices explaining the recent changes in supply.",
+
+  icon: IconWater,
+},
+
+{
+  label: "Service complaint (not RTI)",
+
+  text: "My train was delayed by almost six hours last week, and during the delay there were very few announcements explaining what had happened or when the train would depart. The delay caused me significant inconvenience, so after reaching my destination I submitted a complaint to the railways asking about the issue and whether I was eligible for any refund or compensation. I have not received a response to the complaint yet, and I am mainly looking for someone to resolve the problem and process the refund or compensation that may be due to me.",
+
+  icon: IconOther,
+},
+
+{
+  label: "Vague ask (uncertain verdict)",
+
+  text: "Something went wrong when I was dealing with a government office a few months ago, but I was never given a clear explanation of what happened. I submitted some documents and was expecting my case to be processed, but the matter did not proceed as I expected and I am still confused about what happened to my application. I don't know whether it was rejected, kept pending, transferred to another office, or simply not acted upon. I want to understand what happened to my case and find out what information the government office has about the way it was handled.",
+
+  icon: IconOther,
+},
 ];
 
 export function IntakeStep({
