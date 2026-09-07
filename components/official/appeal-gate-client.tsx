@@ -12,17 +12,6 @@ type Filing = {
   submittedAt: string;
 };
 
-/**
- * JudgeSkipButton — RELOCATED from components/official/site-shell.tsx
- * (CODEBASE_AUDIT_AND_MIGRATION_PLAN.md §3): this is a single-page
- * shortcut wired specifically to this gate, not a site-wide affordance,
- * so it belongs mounted locally here rather than in AppShell's global
- * header. Fetch logic and fallback behavior are unchanged from the
- * original — only where it's mounted changes.
- *
- * Skips the RTI Request Registration No. gate below and drops straight
- * into the appeal form, using the citizen's most recent real filing.
- */
 function JudgeSkipButton() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -64,15 +53,6 @@ function JudgeSkipButton() {
   );
 }
 
-/**
- * REWRITTEN per explicit decision: login already proves identity, so
- * email + captcha are dropped entirely — they verified nothing that
- * the session cookie doesn't already cover. Clicking a filing now
- * verifies and proceeds in one step, no retyping. Manual entry remains
- * as the only fallback (no filings shown, or citizen wants to type a
- * number directly) — still no email/captcha, just the reg-no itself,
- * checked server-side against this citizen's own filings.
- */
 export function AppealGateClient({ citizenName, filings }: { citizenName: string; filings: Filing[] }) {
   const router = useRouter();
   const [manualRegNo, setManualRegNo] = useState("");
@@ -195,7 +175,7 @@ async function verifyAndProceed(registrationNumber: string) {
           <button
             type="submit"
             disabled={verifying !== null}
-            className="rounded-full bg-[color:var(--color-navy)] px-8 py-3 text-sm font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)] disabled:opacity-60"
+            className="gradient-cta-btn interactive-lift rounded-full px-8 py-3 text-sm font-semibold text-white disabled:opacity-60"
           >
             {verifying !== null ? "Verifying…" : "Submit"}
           </button>
