@@ -3,7 +3,7 @@ import { Manrope, Noto_Sans, Noto_Sans_Devanagari, Noto_Sans_Kannada, IBM_Plex_M
 import "./globals.css";
 import { ModeInitScript } from "@/components/bandwidth/ModeInitScript";
 import { BandwidthRuntime } from "@/components/bandwidth/BandwidthRuntime";
-
+import { ThemeInitScript } from "@/components/theme/ThemeInitScript";
 /**
  * REDESIGN PASS — font set replaced for Rich mode only. Inter (the
  * previous Rich body font) is dropped entirely since nothing still
@@ -67,8 +67,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${manrope.variable} ${notoSans.variable} ${notoSansDevanagari.variable} ${notoSansKannada.variable} ${plexMono.variable}`}
       suppressHydrationWarning
     >
-      <body>
+            <body>
         <ModeInitScript />
+        <ThemeInitScript />
         <BandwidthRuntime />
         {children}
       </body>
