@@ -8,22 +8,6 @@ import { getDocumentChecklist } from "@/lib/content/document-checklists";
 import { IconShield } from "@/components/home/icons";
 import { FileRtiGuidelinesModal } from "@/components/official/file-rti-guidelines-modal";
 
-/**
- * SHELL SWAP (CODEBASE_AUDIT_AND_MIGRATION_PLAN.md §3): OfficialSiteShell
- * -> AppShell. No logic changed — same getSession() gate, same
- * getFilingContext() call, same redirect behavior. Only the chrome
- * wrapping the page changed.
- *
- * Real session gate, not just a UI nicety — getSession() runs
- * server-side here. No session, no recap: redirect straight to
- * /login?returnTo=this exact URL, so the citizen lands right back here
- * (still carrying journeyId) once they've picked a persona or gone
- * through the DigiLocker mock.
- *
- * The actual write-time gate is /api/file-rti/submit, which re-checks
- * the session independently — this page's redirect is a UX
- * convenience, not the only enforcement point.
- */
 export default async function FileRtiEntry({
   searchParams,
 }: {
@@ -109,7 +93,7 @@ export default async function FileRtiEntry({
       <div className="mt-6 flex justify-center">
         <Link
           href={`/file-rti/form?journeyId=${encodeURIComponent(journeyId)}`}
-          className="rounded-full bg-[color:var(--color-navy)] px-6 py-3 text-sm font-semibold text-white no-underline transition-colors hover:bg-[color:var(--color-navy-hover)]"
+          className="gradient-cta-btn interactive-lift rounded-full px-6 py-3 text-sm font-semibold text-white no-underline transition-colors"
         >
           Continue to application
         </Link>
