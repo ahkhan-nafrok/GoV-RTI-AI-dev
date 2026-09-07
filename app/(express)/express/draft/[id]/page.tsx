@@ -19,6 +19,12 @@ import { MODE_CLASSES } from "@/components/ui";
  * The engine's guard rule (locked sessions measure nothing) is handled
  * INSIDE measureFetch itself — no branching needed at call sites.
  * Response handling and all other logic is byte-identical to before.
+ *
+ * REDESIGN PASS: the enabled state of the bottom submit button now
+ * uses gradient-cta-btn instead of a flat bg-navy/hover:bg-navy-hover
+ * pair. The disabled state (bg-border-warm/text-ink-faint) is
+ * unchanged — that's a "can't proceed yet" signal, not a CTA, and
+ * should stay visually flat in both modes.
  */
 
 type DraftState = {
@@ -274,7 +280,7 @@ export default function ExpressDraftPage() {
             className={`rounded-full px-6 py-3 text-sm font-semibold transition-colors ${
               !canContinue || continuing
                 ? "bg-[color:var(--color-border-warm)] text-[color:var(--color-ink-faint)]"
-                : "bg-[color:var(--color-navy)] text-white hover:bg-[color:var(--color-navy-hover)]"
+                : "gradient-cta-btn text-white"
             }`}
           >
             {continuing ? "Checking…" : expressCopy.draft.ctaPrimary}
