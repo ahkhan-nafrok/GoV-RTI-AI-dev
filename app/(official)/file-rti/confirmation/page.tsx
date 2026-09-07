@@ -9,14 +9,6 @@ import { bandwidthEngine } from "@/lib/bandwidth/engine";
 
 type FormBridge = { journeyId: string; applicationText: string };
 
-/**
- * INSTRUMENTED — this is the actual RTI filing action, the single
- * highest-value call in the whole app to measure: it's the heaviest
- * meaningful payload a citizen triggers, and the one action where a
- * bad connection actually matters most (a citizen mid-filing on a
- * flaky connection is exactly who Light mode exists to protect).
- * Logic unchanged — still idempotent via journeyId/applicationText.
- */
 function ConfirmationContent() {
   const router = useRouter();
   const params = useSearchParams();
@@ -79,7 +71,7 @@ function ConfirmationContent() {
   return (
     <AppShell>
       <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "File RTI", href: "/file-rti" }, { label: "Confirmation" }]} />
-   <div className={`rounded-2xl border border-[color:var(--color-ashoka)]/20 bg-[color:var(--color-ashoka-soft)] p-8 text-center ${MODE_CLASSES.surfaceShadow}`}>
+      <div className={`rounded-2xl border border-[color:var(--color-ashoka)]/20 bg-[color:var(--color-ashoka-soft)] p-8 text-center ${MODE_CLASSES.surfaceShadow}`}>
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-[color:var(--color-ashoka)] text-white">
           <IconCheck className="size-7" />
         </span>
@@ -101,15 +93,15 @@ function ConfirmationContent() {
       </div>
 
       <div className="mt-6 flex justify-center gap-3">
-        <a
-          href="/view-status"
+        
+         <a href="/view-status"
           className="rounded-full border border-[color:var(--color-border-warm)] px-6 py-3 text-sm font-semibold text-[color:var(--color-navy)] no-underline transition-colors hover:border-[color:var(--color-navy)] hover:bg-[color:var(--color-navy-soft)]"
         >
           Track Status
         </a>
-        <a
-          href="/"
-          className="rounded-full bg-[color:var(--color-navy)] px-6 py-3 text-sm font-semibold text-white no-underline transition-colors hover:bg-[color:var(--color-navy-hover)]"
+        
+         <a href="/"
+          className="gradient-cta-btn interactive-lift rounded-full px-6 py-3 text-sm font-semibold text-white no-underline transition-colors"
         >
           Return Home
         </a>
