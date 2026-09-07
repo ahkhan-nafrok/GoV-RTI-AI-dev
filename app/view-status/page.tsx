@@ -9,33 +9,10 @@ import {
   EmptyState,
   ErrorState,
   StatusBadge,
+  MODE_CLASSES,
 } from "@/components/ui";
 import { IconLandmark, IconSparkle } from "@/components/home/icons";
 import { STATUS_LABELS } from "@/lib/content/status-labels";
-
-/**
- * REAL VERSION — replaces the static mockup (AUDIT.md P3). That
- * version had its own hardcoded DEMO_CASES array shaped like
- * DOPTR/E/2026/101XX and could never match a real registration number
- * — RTI/, EXP/, or SIM- prefixed ones from an actual filing always
- * returned "not found." This now calls the real, already-working
- * /api/case-status route (case-status/route.ts), same one
- * case-detail.tsx and the confirmation pages' "Track Status" links
- * always assumed existed on the other end.
- *
- * NO SESSION CHECK — deliberate, not an oversight. /api/case-status
- * is a public lookup-by-registration-number tool, same as the real
- * RTI Online portal's View Status: anyone who has the number can
- * check it, no login required. This is a different, correct design
- * from /view-history (a personal list, which does require login) —
- * see app/view-history/page.tsx's header for that reasoning.
- *
- * The 10 seeded demo cases (scripts/seed-demo-cases.ts) are real rows
- * in `submissions` with fixed registration numbers, so the quick-pick
- * buttons below are just real lookups against real data — no separate
- * demo dataset needed. Removing the old local STATUS_LABELS map also
- * closes the P9 duplication finding for this file specifically.
- */
 
 type QuestionAssessment = { questionId: string; outcome: string; explanation: string };
 
@@ -139,7 +116,7 @@ export default function ViewStatusPage() {
 
       <form
         onSubmit={handleSubmit}
-        className="mt-8 max-w-2xl rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 shadow-sm"
+        className={`mt-8 max-w-2xl rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-6 ${MODE_CLASSES.surfaceShadow}`}
       >
         <label htmlFor="regNo" className="text-sm font-semibold text-[color:var(--color-ink)]">
           Registration number
@@ -154,7 +131,7 @@ export default function ViewStatusPage() {
         <button
           type="submit"
           disabled={loading}
-          className="mt-4 rounded-full bg-[color:var(--color-navy)] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)] disabled:opacity-60"
+          className="gradient-cta-btn interactive-lift mt-4 rounded-full px-5 py-3 text-sm font-semibold text-white transition-colors disabled:opacity-60"
         >
           {loading ? "Checking…" : "Check status"}
         </button>
@@ -204,7 +181,7 @@ export default function ViewStatusPage() {
 
       {!loading && result && (
         <div className="mt-8 grid max-w-3xl gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-5 shadow-sm">
+          <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)] p-5 ${MODE_CLASSES.surfaceShadow}`}>
             <div className="flex items-center gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[color:var(--color-navy-soft)] text-[color:var(--color-navy)]">
                 <IconLandmark className="size-5" />
