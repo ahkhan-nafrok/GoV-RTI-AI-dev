@@ -1,8 +1,8 @@
 import { SiteFooter, SiteHeader } from "@/components/site-shell";
 import { HeroSection } from "@/components/home/hero-section";
 import { RtiQueryCard } from "@/components/home/rti-query-card";
-import { ExampleCategories } from "@/components/home/example-categories";
 import { HowItWorks } from "@/components/home/how-it-works";
+import { RtiTimeline } from "@/components/home/rti-timeline";
 import { TrustSection, DisclaimerBanner } from "@/components/home/trust-section";
 
 export default function HomePage() {
@@ -13,8 +13,8 @@ export default function HomePage() {
         <HeroSection>
           <RtiQueryCard />
         </HeroSection>
-        <ExampleCategories />
         <HowItWorks />
+        <RtiTimeline />
         <TrustSection />
         <DisclaimerBanner />
       </main>
