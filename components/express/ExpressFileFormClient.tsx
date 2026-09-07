@@ -275,7 +275,7 @@ export function ExpressFileFormClient({
           className={`rounded-full px-6 py-3 text-sm font-semibold transition-colors ${
             saving || !canSubmit
               ? "bg-[color:var(--color-border-warm)] text-[color:var(--color-ink-faint)]"
-              : "bg-[color:var(--color-navy)] text-white hover:bg-[color:var(--color-navy-hover)]"
+              : "gradient-cta-btn interactive-lift text-white"
           }`}
         >
           {saving ? "Saving…" : isBpl === "yes" ? expressCopy.file.ctaBpl : expressCopy.file.ctaFee}
