@@ -1,7 +1,11 @@
+"use client";
+
 import Image from "next/image";
 import { IconShield } from "./icons";
 import { GuidedCtaButton } from "@/components/home/guided-cta-button";
 import { ExpressCtaButton } from "@/components/home/express-cta-button";
+import { useLanguage } from "@/lib/i18n/useLanguage";
+import { translations } from "@/lib/i18n/translations";
 
 function ChakraGlow(props: { className?: string }) {
   return (
@@ -18,24 +22,27 @@ function ChakraGlow(props: { className?: string }) {
 }
 
 /**
- * BUGFIX: the mobile background illustration was never actually
- * hidden on desktop. `lg:hidden` and `.hero-img-light`/`.hero-img-dark`
- * were on the SAME element. `.hero-img-light { display: block }` is
- * defined in globals.css AFTER `@import "tailwindcss"`, so at equal
- * specificity it wins the cascade over `lg:hidden`'s `display: none`
- * regardless of viewport — the media query was always losing. Fix:
- * `lg:hidden` now lives on a wrapping div with no competing custom
- * class, so there's no collision left to lose. The light/dark toggle
- * classes stay only on the children, scoped fully inside that
- * mobile-only wrapper.
+ * CONVERTED TO CLIENT COMPONENT for this pass: reading useLanguage()
+ * requires it — text now swaps live on language toggle instead of
+ * needing a reload. This is the direct cost of "lightweight, no
+ * routing" i18n called out when this was scoped: this subtree loses
+ * server rendering. GuidedCtaButton/ExpressCtaButton are untouched —
+ * their own copy isn't part of this translation pass since their
+ * source wasn't in scope.
  */
 export function HeroSection({ children }: { children: React.ReactNode }) {
+  const { lang } = useLanguage();
+  const t = translations[lang].hero;
+
   return (
     <section className="hero-surface relative overflow-hidden border-b border-[color:var(--color-border-warm)]">
       <ChakraGlow className="pointer-events-none absolute -left-20 top-6 hidden h-[420px] w-[420px] text-[color:var(--color-navy)] opacity-[0.05] lg:block" />
 
       {/* Mobile: faded illustration behind the text. Wrapper carries
-          lg:hidden; children only carry the light/dark toggle. */}
+          lg:hidden; children only carry the light/dark toggle
+          (see the earlier cascade-order bugfix note in this file's
+          history — do not put lg:hidden back on the same element as
+          hero-img-light/hero-img-dark). */}
       <div className="pointer-events-none absolute -right-16 top-0 w-[85%] opacity-[0.14] lg:hidden">
         <Image
           src="/parliament-hero.png"
@@ -58,17 +65,17 @@ export function HeroSection({ children }: { children: React.ReactNode }) {
       <div className="relative z-10 mx-auto grid max-w-7xl gap-10 px-5 pb-10 pt-12 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-6 lg:pb-16 lg:pt-16">
         <div>
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-[color:var(--color-saffron)]">
-            Right to Information
+            {t.eyebrow}
           </p>
           <h1 className="mt-3 max-w-xl text-4xl font-extrabold leading-[1.08] tracking-tight text-[color:var(--color-ink)] sm:text-5xl">
-            Know what information you can ask for.
+            {t.title}
           </h1>
           <p className="mt-5 max-w-lg text-base leading-7 text-[color:var(--color-ink-soft)] sm:text-lg">
-            We help you understand who to ask, what you can ask for, and how to draft your RTI request the right way.
+            {t.subtitle}
           </p>
           <p className="mt-5 flex items-center gap-2 text-sm font-medium text-[color:var(--color-ink)]">
             <IconShield className="size-5 text-[color:var(--color-ashoka)]" />
-            Guidance in simple language. Built for every Indian citizen.
+            {t.trustLine}
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -77,10 +84,9 @@ export function HeroSection({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        {/* Desktop: full illustration in its own column. This block
-            already had lg:hidden's opposite (hidden lg:block) on its
-            own wrapper, separate from hero-img-light/dark — that's
-            exactly why it never had this bug. */}
+        {/* Desktop: full illustration, fill-based overlap fix already
+            applied — see this file's history. Unrelated to this
+            translation pass, left as-is. */}
         <div className="relative hidden aspect-[1785/1035] lg:block">
           <Image
             src="/parliament-hero.png"
