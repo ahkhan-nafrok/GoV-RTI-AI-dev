@@ -19,7 +19,7 @@ function ChakraGlow(props: { className?: string }) {
 
 export function HeroSection({ children }: { children: React.ReactNode }) {
   return (
-    <section className="relative overflow-hidden border-b border-[color:var(--color-border-warm)] bg-gradient-to-b from-[color:var(--color-paper-blue)] to-[color:var(--color-paper)]">
+      <section className="hero-surface relative overflow-hidden border-b border-[color:var(--color-border-warm)]">
       <ChakraGlow className="pointer-events-none absolute -left-20 top-6 hidden h-[420px] w-[420px] text-[color:var(--color-navy)] opacity-[0.05] lg:block" />
 
       {/* Mobile: faded illustration behind the text */}
@@ -71,7 +71,7 @@ export function HeroSection({ children }: { children: React.ReactNode }) {
         {children}
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5 bg-gradient-to-r from-[color:var(--color-saffron)] via-white to-[color:var(--color-ashoka)] opacity-60" />
+           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5 bg-gradient-to-r from-[color:var(--color-flag-saffron)] via-white to-[color:var(--color-ashoka)] opacity-60" />
     </section>
   );
 }
