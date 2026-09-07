@@ -9,6 +9,12 @@ function ArrowIcon({ className }: { className?: string }) {
   );
 }
 
+/**
+ * REDESIGN PASS: bg-[color:var(--color-navy)] hover:bg-[color:var(--color-navy)]/90
+ * replaced with the gradient-cta-btn utility class (app/globals.css) —
+ * Rich mode now shows a navy-to-violet gradient fill; Light mode
+ * resolves to the exact same flat navy / navy-hover pair as before.
+ */
 export function GuidedCtaButton({
   children,
   className = "",
@@ -19,7 +25,7 @@ export function GuidedCtaButton({
   return (
     <Link
       href="/submit-request"
-      className={`inline-flex items-center gap-2 rounded-full bg-[color:var(--color-navy)] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[color:var(--color-navy)]/90 ${className}`}
+      className={`gradient-cta-btn inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white transition-colors ${className}`}
     >
       {children ?? "Start Guided Request"}
       <ArrowIcon className="size-4" />
