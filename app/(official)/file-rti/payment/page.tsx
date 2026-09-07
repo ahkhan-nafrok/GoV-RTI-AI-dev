@@ -5,7 +5,6 @@ import { useEffect, useState, Suspense } from "react";
 import { AppShell, Breadcrumbs } from "@/components/site-shell";
 import { IconLock } from "@/components/home/icons";
 import { MODE_CLASSES } from "@/components/ui";
-/** SHELL SWAP: OfficialSiteShell -> AppShell. Logic unchanged. */
 function PaymentContent() {
   const router = useRouter();
   const params = useSearchParams();
@@ -98,7 +97,7 @@ function PaymentContent() {
             type="button"
             onClick={handlePay}
             disabled={processing}
-            className="rounded-full bg-[color:var(--color-navy)] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)] disabled:opacity-60"
+            className="gradient-cta-btn interactive-lift rounded-full px-6 py-3 text-sm font-semibold text-white disabled:opacity-60"
           >
             {processing ? "Processing..." : "Make Payment"}
           </button>
