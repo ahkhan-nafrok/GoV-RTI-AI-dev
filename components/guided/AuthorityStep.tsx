@@ -28,6 +28,14 @@ const CONFIDENCE_TONE: Record<AuthorityCandidate["confidence"], string> = {
   low: "bg-[color:var(--color-navy-soft)] text-[color:var(--color-ink-faint)]",
 };
 
+/**
+ * REDESIGN PASS: both "Use this office" buttons (single-candidate
+ * branch and multi-candidate branch) now use the gradient-cta-btn
+ * class instead of a flat bg-navy/hover:bg-navy-hover pair. Disabled
+ * state on the multi-candidate button is unaffected — gradient-cta-btn
+ * only sets background-image, Tailwind's disabled:opacity-50 still
+ * dims it the same way it always did.
+ */
 export function AuthorityStep({ state, dispatch }: { state: JourneyState; dispatch: Dispatch<JourneyAction> }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const fetchedRef = useRef(false);
@@ -133,7 +141,7 @@ export function AuthorityStep({ state, dispatch }: { state: JourneyState; dispat
                 <button
                   type="button"
                   onClick={() => persistAndConfirm(candidate)}
-                  className="mt-4 rounded-full bg-[color:var(--color-navy)] px-5 py-3 font-semibold text-white hover:bg-[color:var(--color-navy-hover)]"
+                  className="gradient-cta-btn mt-4 rounded-full px-5 py-3 font-semibold text-white"
                 >
                   Use this office
                 </button>
@@ -179,7 +187,7 @@ export function AuthorityStep({ state, dispatch }: { state: JourneyState; dispat
               const candidate = state.candidates.find((c) => c.authorityId === selectedId);
               if (candidate) void persistAndConfirm(candidate);
             }}
-            className="mt-4 rounded-full bg-[color:var(--color-navy)] px-5 py-3 font-semibold text-white hover:bg-[color:var(--color-navy-hover)] disabled:opacity-50"
+            className="gradient-cta-btn mt-4 rounded-full px-5 py-3 font-semibold text-white disabled:opacity-50"
           >
             Use this office
           </button>
