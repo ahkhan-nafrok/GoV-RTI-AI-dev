@@ -88,7 +88,7 @@ useEffect(() => {
           type="button"
           onClick={pay}
           disabled={processing}
-          className="rounded-full bg-[color:var(--color-navy)] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)] disabled:opacity-60"
+          className="gradient-cta-btn interactive-lift rounded-full px-6 py-3 text-sm font-semibold text-white disabled:opacity-60"
         >
           {processing ? "Processing…" : expressCopy.payment.ctaPrimary}
         </button>
