@@ -1,5 +1,7 @@
 "use client";
-
+import { useBandwidthMode } from "@/lib/bandwidth/useBandwidthMode";
+import { useTheme } from "@/lib/theme/useTheme";
+import { IconSun, IconMoon } from "@/components/home/icons";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -111,7 +113,33 @@ async function logout() {
     </Link>
   );
 }
+/**
+ * Rich-only by design decision — Light (bandwidth) mode never changes
+ * appearance based on data-theme (globals.css only defines dark
+ * overrides under [data-mode="rich"]), so the toggle is hidden rather
+ * than shown inert. .site-header already overrides --color-ink-soft/
+ * --color-navy/--color-border-warm to white-on-purple regardless of
+ * data-theme, so this button reads correctly inside the header at
+ * every theme state without extra styling here.
+ */
+function ThemeToggle() {
+  const { mode } = useBandwidthMode();
+  const { theme, toggleTheme } = useTheme();
 
+  if (mode !== "rich") return null;
+
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+      title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+      className="interactive-lift grid size-8 shrink-0 place-items-center rounded-full border border-[color:var(--color-border-warm)] text-[color:var(--color-ink-soft)] transition-colors hover:border-[color:var(--color-navy)] hover:text-[color:var(--color-navy)]"
+    >
+      {theme === "dark" ? <IconSun className="size-4" /> : <IconMoon className="size-4" />}
+    </button>
+  );
+}
 export function SiteHeader() {
   const pathname = usePathname();
 
@@ -146,7 +174,8 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3">
+          <ThemeToggle />
           <AuthControl />
           <Link
             href="/express"
