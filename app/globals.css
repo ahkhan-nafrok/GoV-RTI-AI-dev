@@ -431,7 +431,23 @@ body {
 [data-mode="rich"] .site-header .site-header-cta:hover {
   background: rgba(255, 255, 255, 0.88);
 }
-
+/* Hero parliament illustration swap — pure CSS, no JS, no hydration
+   risk. Both <Image> elements always render; only visibility toggles.
+   Gated by [data-mode="rich"] as well as [data-theme="dark"] since the
+   dark illustration should never show in Light (bandwidth) mode, same
+   rule as every other dark-theme override in this file. */
+.hero-img-light {
+  display: block;
+}
+.hero-img-dark {
+  display: none;
+}
+[data-mode="rich"][data-theme="dark"] .hero-img-light {
+  display: none;
+}
+[data-mode="rich"][data-theme="dark"] .hero-img-dark {
+  display: block;
+}
 /* Full-width tricolor flourish along the header's bottom edge —
    hidden by default, shown only in Rich. Safe to render this element
    unconditionally in JSX since visibility is fully controlled here,
@@ -453,5 +469,63 @@ body {
 }
 [data-mode="light"] .hero-surface {
   background: linear-gradient(to bottom, var(--color-paper-blue), var(--color-paper));
+  background-image: none;
+}
+
+/* ============================================================
+ * DARK THEME (Rich only).
+ *
+ * data-theme is fully independent of data-mode — Light (bandwidth)
+ * mode NEVER changes appearance based on this attribute (see
+ * ThemeToggle in components/site-shell.tsx, which hides the toggle
+ * entirely when mode !== "rich" for exactly this reason). Every rule
+ * below is gated by [data-mode="rich"][data-theme="dark"].
+ *
+ * .site-header is deliberately untouched here — it already overrides
+ * --color-ink/--color-navy/--color-border-warm/etc. to white-on-purple
+ * for itself regardless of theme (see the NAVBAR REDESIGN block
+ * above), so the header keeps its purple identity in both themes by
+ * design, not by omission.
+ * ============================================================ */
+
+[data-mode="rich"][data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-ink: #F1EFFB;
+  --color-ink-soft: #C9C6E8;
+  --color-ink-faint: #8E8AB8;
+
+  --color-paper: #14112E;
+  --color-paper-raised: #1E1A44;
+  --color-paper-blue: #211D4E;
+
+  --color-navy: #A79CFF;
+  --color-navy-hover: #8F82FF;
+  --color-navy-soft: rgba(167, 156, 255, 0.16);
+
+  --color-saffron: #A79CFF;
+  --color-saffron-hover: #8F82FF;
+  --color-saffron-soft: rgba(167, 156, 255, 0.18);
+
+  --color-ashoka: #34D399;
+  --color-ashoka-soft: rgba(52, 211, 153, 0.16);
+
+  --color-accent-blue: #60A5FA;
+  --color-accent-blue-soft: rgba(96, 165, 250, 0.16);
+
+  --color-alert: #FBBF24;
+  --color-alert-soft: rgba(251, 191, 36, 0.16);
+
+  --color-error: #F87171;
+  --color-error-soft: rgba(248, 113, 113, 0.16);
+
+  --color-border-warm: rgba(255, 255, 255, 0.12);
+}
+
+/* Hero surface (added for the earlier "pure white hero" change) needs
+   its own dark-theme resolution — pure white would be wrong on a dark
+   page. Falls back to --color-paper-raised, which is already dark here. */
+[data-mode="rich"][data-theme="dark"] .hero-surface {
+  background: var(--color-paper-raised);
   background-image: none;
 }
