@@ -45,7 +45,7 @@ export function HeroSection({ children }: { children: React.ReactNode }) {
           hero-img-light/hero-img-dark). */}
       <div className="pointer-events-none absolute -right-16 top-0 w-[85%] opacity-[0.14] lg:hidden">
         <Image
-          src="/parliament-hero.png"
+          src="/parliament-hero.webp"
           alt=""
           width={1785}
           height={1035}
@@ -89,7 +89,7 @@ export function HeroSection({ children }: { children: React.ReactNode }) {
             translation pass, left as-is. */}
         <div className="relative hidden aspect-[1785/1035] lg:block">
           <Image
-            src="/parliament-hero.png"
+            src="/parliament-hero.webp"
             alt="Illustration of the Sansad Bhavan, the Parliament of India"
             fill
             priority
