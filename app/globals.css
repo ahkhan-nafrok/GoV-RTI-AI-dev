@@ -572,3 +572,133 @@ html[data-text-size="lg"] {
   color: var(--color-navy);
   font-weight: 600;
 }
+
+/* ============================================================
+ * PAGE TRANSITION OVERLAY (Rich only — component returns null in
+ * Light, this CSS is dead weight there by design).
+ * ============================================================ */
+.page-transition-overlay {
+  background: color-mix(in srgb, var(--color-paper) 88%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+/* Chakra loader — rotating wheel + indeterminate progress bar.
+   REPLACES the earlier .tricolor-spinner* rules (tricolor bands
+   removed per request). Chakra now uses currentColor via
+   text-[color:var(--color-navy)] in the component, not a hardcoded
+   hex, so it adapts to dark theme automatically. */
+.chakra-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.chakra-loader__wheel {
+  width: 2.75rem;
+  height: 2.75rem;
+  animation: chakraLoaderSpin 1.6s linear infinite;
+}
+
+@keyframes chakraLoaderSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.chakra-loader__track {
+  position: relative;
+  width: 9rem;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: var(--color-border-warm);
+  overflow: hidden;
+}
+
+.chakra-loader__fill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--color-navy);
+}
+EOF
+Output
+
+
+/* ============================================================
+ * PAGE TRANSITION OVERLAY (Rich only — component returns null in
+ * Light, this CSS is dead weight there by design).
+ * ============================================================ */
+.page-transition-overlay {
+  background: color-mix(in srgb, var(--color-paper) 88%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+/* Chakra loader — rotating wheel + indeterminate progress bar.
+   REPLACES the earlier .tricolor-spinner* rules (tricolor bands
+   removed per request). Chakra now uses currentColor via
+   text-[color:var(--color-navy)] in the component, not a hardcoded
+   hex, so it adapts to dark theme automatically. */
+.chakra-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.chakra-loader__wheel {
+  width: 2.75rem;
+  height: 2.75rem;
+  animation: chakraLoaderSpin 1.6s linear infinite;
+}
+
+@keyframes chakraLoaderSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.chakra-loader__track {
+  position: relative;
+  width: 9rem;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: var(--color-border-warm);
+  overflow: hidden;
+}
+
+.chakra-loader__fill {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--color-navy);
+}/* ============================================================
+ * HACKATHON DISCLOSURE MODAL backdrop. Deliberately a darker/more
+ * opaque dim than .page-transition-overlay's light blur — this is a
+ * real attention-grabbing modal a judge must consciously dismiss, not
+ * a brief in-flight loading state, so it needs to visually recede the
+ * page behind it more.
+ * ============================================================ */
+.onboarding-overlay {
+  background: rgba(15, 12, 40, 0.55);
+  backdrop-filter: blur(3px);
+}
+EOF
+Output
+
+
+/* ============================================================
+ * HACKATHON DISCLOSURE MODAL backdrop. Deliberately a darker/more
+ * opaque dim than .page-transition-overlay's light blur — this is a
+ * real attention-grabbing modal a judge must consciously dismiss, not
+ * a brief in-flight loading state, so it needs to visually recede the
+ * page behind it more.
+ * ============================================================ */
+.onboarding-overlay {
+  background: rgba(15, 12, 40, 0.55);
+  backdrop-filter: blur(3px);
+}
