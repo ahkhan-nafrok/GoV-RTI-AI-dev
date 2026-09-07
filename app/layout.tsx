@@ -4,6 +4,10 @@ import "./globals.css";
 import { ModeInitScript } from "@/components/bandwidth/ModeInitScript";
 import { BandwidthRuntime } from "@/components/bandwidth/BandwidthRuntime";
 import { ThemeInitScript } from "@/components/theme/ThemeInitScript";
+import { LanguageInitScript } from "@/components/i18n/LanguageInitScript";
+import { TextSizeInitScript } from "@/components/text-size/TextSizeInitScript";
+import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
+import { TopUtilityBar } from "@/components/site-shell";
 /**
  * REDESIGN PASS — font set replaced for Rich mode only. Inter (the
  * previous Rich body font) is dropped entirely since nothing still
@@ -54,11 +58,19 @@ export const metadata: Metadata = {
 };
 
 /**
- * ModeInitScript / BandwidthRuntime / suppressHydrationWarning: all
- * unchanged from before this redesign pass — see the original file's
- * comments for the full reasoning. Nothing about the mode-detection
- * or mode-application mechanism changed here, only which font
- * variables are made available on <html>.
+ * LanguageProvider now wraps TopUtilityBar AND {children} together —
+ * this is the fix for language switching needing a manual refresh.
+ * Previously useLanguage() was a plain hook: TopUtilityBar, HeroSection,
+ * and RtiQueryCard each held their own independent copy of `lang`, so
+ * clicking a language button only updated TopUtilityBar's own state.
+ * Wrapping both under one Provider means every consumer reads the
+ * same shared value and re-renders together the instant it changes.
+ *
+ * Server Components (the page tree under {children}) can still be
+ * passed as `children` into a Client Component boundary like
+ * LanguageProvider — this is a supported React/Next.js pattern, not a
+ * workaround; it does not force the whole page tree to become client
+ * components.
  */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -70,8 +82,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <body>
         <ModeInitScript />
         <ThemeInitScript />
+        <LanguageInitScript />
+        <TextSizeInitScript />
         <BandwidthRuntime />
-        {children}
+        <LanguageProvider>
+          <TopUtilityBar />
+          {children}
+        </LanguageProvider>
       </body>
     </html>
   );
