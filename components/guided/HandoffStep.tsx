@@ -7,16 +7,9 @@ import { getDocumentChecklist } from "@/lib/content/document-checklists";
 import type { JourneyState } from "./types";
 
 /**
- * Rewritten for Round 2 — pure read-only recap. No editing, no
- * question drafting, no submission object (Guided no longer creates
- * one — that happens in /file-rti). The only action here is the
- * redirect: server-side, /file-rti reads journeys.rawProblem and
- * authorityMatches.selectedAuthorityId by journeyId, so no problem
- * text or authority ever travels in a query string.
- *
- * Document checklist is static/deterministic (lib/content/document-
- * checklists.ts) — no AI call sits on the critical path right before
- * a citizen commits to filing.
+ * REDESIGN PASS: "Continue to file" now uses gradient-cta-btn instead
+ * of a flat bg-navy/hover:bg-navy-hover pair. No other change — same
+ * read-only recap, same redirect target.
  */
 export function HandoffStep({ state }: { state: JourneyState }) {
   const router = useRouter();
@@ -57,7 +50,7 @@ export function HandoffStep({ state }: { state: JourneyState }) {
       <button
         type="button"
         onClick={() => router.push(`/file-rti?journeyId=${encodeURIComponent(state.journeyId!)}`)}
-        className="rounded-full bg-[color:var(--color-navy)] px-6 py-3 font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)]"
+        className="gradient-cta-btn rounded-full px-6 py-3 font-semibold text-white transition-colors"
       >
         Continue to file
       </button>
