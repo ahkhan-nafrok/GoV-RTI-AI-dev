@@ -65,8 +65,7 @@ export function DisclaimerBanner() {
       <div className="flex items-start gap-3 rounded-2xl border border-[color:var(--color-ashoka)]/20 bg-[color:var(--color-ashoka-soft)] p-5 text-sm leading-6 text-[color:var(--color-ink)]">
         <IconShield className="mt-0.5 size-5 shrink-0 text-[color:var(--color-ashoka)]" />
         <p>
-          RTI Saathi is a guidance platform. We do not file RTI applications on your behalf and are not affiliated
-          with any government department.
+              RTI Guidance is a guidance platform. We do not file RTI applications on your behalf and are not affiliated
         </p>
       </div>
     </section>
