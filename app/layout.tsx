@@ -1,13 +1,45 @@
 import type { Metadata } from "next";
-import { Inter, IBM_Plex_Mono } from "next/font/google";
+import { Manrope, Noto_Sans, Noto_Sans_Devanagari, Noto_Sans_Kannada, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { ModeInitScript } from "@/components/bandwidth/ModeInitScript";
 import { BandwidthRuntime } from "@/components/bandwidth/BandwidthRuntime";
 
-const inter = Inter({
+/**
+ * REDESIGN PASS — font set replaced for Rich mode only. Inter (the
+ * previous Rich body font) is dropped entirely since nothing still
+ * references --font-inter after this change; Light mode's Georgia
+ * stack in globals.css is untouched and never used next/font at all.
+ *
+ * Noto Sans Devanagari and Noto Sans Kannada are loaded alongside
+ * Noto Sans (Latin) specifically because the footer's language
+ * switcher offers Hindi and Kannada — all three are combined into one
+ * font-family stack in globals.css's [data-mode="rich"] body rule, so
+ * the browser falls through to a matching-weight glyph set per
+ * character instead of silently substituting a mismatched system
+ * font whenever the citizen switches language.
+ */
+const manrope = Manrope({
   subsets: ["latin"],
-  variable: "--font-inter",
-  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-manrope",
+  weight: ["500", "600", "700", "800"],
+});
+
+const notoSans = Noto_Sans({
+  subsets: ["latin"],
+  variable: "--font-noto-sans",
+  weight: ["400", "500", "600", "700"],
+});
+
+const notoSansDevanagari = Noto_Sans_Devanagari({
+  subsets: ["devanagari"],
+  variable: "--font-noto-devanagari",
+  weight: ["400", "500", "600", "700"],
+});
+
+const notoSansKannada = Noto_Sans_Kannada({
+  subsets: ["kannada"],
+  variable: "--font-noto-kannada",
+  weight: ["400", "500", "600", "700"],
 });
 
 const plexMono = IBM_Plex_Mono({
@@ -22,40 +54,19 @@ export const metadata: Metadata = {
 };
 
 /**
- * ModeInitScript (components/bandwidth/ModeInitScript.tsx) resolves
- * data-mode on <html> synchronously before first paint via
- * next/script strategy="beforeInteractive" — Next hoists it into
- * <head> regardless of mount position, per
- * CODEBASE_AUDIT_AND_MIGRATION_PLAN.md §7.
- *
- * FIX (real bug, found via live network-throttle testing): that head
- * script only ever runs ONCE, before hydration. Nothing after that
- * kept <html data-mode> in sync with the engine's later decisions
- * (auto downgrade, upgrade accepted, manual toggle) — a mode change
- * mid-session updated JS state + localStorage but never touched the
- * live DOM attribute every CSS rule in globals.css keys off. Mounting
- * <BandwidthRuntime /> here — which calls useBandwidthMode(), the hook
- * that both starts the engine (probe timer, storage-sync listener) and
- * now also re-applies data-mode to <html> on every state change — is
- * what actually makes a downgrade visible without a page reload.
- *
- * Mounted here rather than inside components/site-shell.tsx's AppShell
- * because app/page.tsx (the home page) doesn't route through AppShell
- * at all — this guarantees the runtime starts on every route, matching
- * ModeInitScript's own reach.
- *
- * suppressHydrationWarning on <html> is required: the script mutates
- * the data-mode attribute before React hydrates, which would otherwise
- * trigger a hydration-mismatch warning on an attribute React itself
- * never set. This is the same pattern next-themes and similar
- * "prevent flash of wrong theme" libraries use — safe here because
- * data-mode never affects server-rendered DOM structure or text
- * content, only CSS applied on top of it (per the "one mode-agnostic
- * skeleton" rule in the bandwidth engine spec §3.3).
+ * ModeInitScript / BandwidthRuntime / suppressHydrationWarning: all
+ * unchanged from before this redesign pass — see the original file's
+ * comments for the full reasoning. Nothing about the mode-detection
+ * or mode-application mechanism changed here, only which font
+ * variables are made available on <html>.
  */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${plexMono.variable}`} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${manrope.variable} ${notoSans.variable} ${notoSansDevanagari.variable} ${notoSansKannada.variable} ${plexMono.variable}`}
+      suppressHydrationWarning
+    >
       <body>
         <ModeInitScript />
         <BandwidthRuntime />
