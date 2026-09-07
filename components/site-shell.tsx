@@ -44,13 +44,6 @@ function ChakraMark({ className }: { className?: string }) {
   );
 }
 
-/**
- * httpOnly session cookie can't be read client-side, so login state is
- * fetched from GET /api/auth/me on mount. Logout POSTs to the existing
- * /api/auth/logout route (already used by lib/auth/session.ts's
- * clearSession()), then refreshes so any server-rendered auth state
- * (file-rti, etc.) picks up the change immediately.
- */
 function AuthControl() {
   const router = useRouter();
   const [status, setStatus] = useState<"loading" | "loggedOut" | "loggedIn">("loading");
@@ -101,7 +94,7 @@ async function logout() {
           type="button"
           onClick={logout}
           disabled={loggingOut}
-          className="rounded-full border border-[color:var(--color-border-warm)] px-3 py-1.5 font-semibold text-[color:var(--color-ink-soft)] transition-colors hover:border-[color:var(--color-navy)] hover:text-[color:var(--color-navy)] disabled:opacity-60"
+          className="interactive-lift rounded-full border border-[color:var(--color-border-warm)] px-3 py-1.5 font-semibold text-[color:var(--color-ink-soft)] transition-colors hover:border-[color:var(--color-navy)] hover:text-[color:var(--color-navy)] disabled:opacity-60"
         >
           {loggingOut ? "Logging out…" : "Log out"}
         </button>
@@ -112,7 +105,7 @@ async function logout() {
   return (
     <Link
       href="/login"
-      className="rounded-full border border-[color:var(--color-border-warm)] px-3 py-1.5 text-xs font-semibold text-[color:var(--color-ink-soft)] transition-colors hover:border-[color:var(--color-navy)] hover:text-[color:var(--color-navy)]"
+      className="interactive-lift rounded-full border border-[color:var(--color-border-warm)] px-3 py-1.5 text-xs font-semibold text-[color:var(--color-ink-soft)] transition-colors hover:border-[color:var(--color-navy)] hover:text-[color:var(--color-navy)]"
     >
       Login
     </Link>
@@ -123,7 +116,7 @@ export function SiteHeader() {
   const pathname = usePathname();
 
   return (
-    <header className="border-b border-[color:var(--color-border-warm)] bg-[color:var(--color-paper-raised)]">
+    <header className="site-header gradient-header relative border-b border-[color:var(--color-border-warm)]">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-4 sm:px-8">
         <Link href="/" className="flex items-center gap-2.5 font-semibold text-[color:var(--color-ink)]">
           <ChakraMark className="size-8 text-[color:var(--color-navy)]" />
@@ -132,7 +125,7 @@ export function SiteHeader() {
 
         <nav
           aria-label="Primary navigation"
-          className="order-3 flex w-full gap-x-6 overflow-x-auto whitespace-nowrap text-sm font-medium text-[color:var(--color-ink-soft)] lg:order-2 lg:w-auto"
+          className="order-3 flex w-full flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-[color:var(--color-ink-soft)] lg:order-2 lg:w-auto"
         >
           {primaryLinks.map(([label, href]) => {
             const active = href === "/" ? pathname === "/" : pathname?.startsWith(href);
@@ -140,8 +133,8 @@ export function SiteHeader() {
               <Link
                 key={href}
                 href={href}
-                className={`relative py-1 transition-colors hover:text-[color:var(--color-navy)] ${
-                  active ? "text-[color:var(--color-navy)]" : ""
+                className={`site-nav-link relative py-1 transition-colors hover:text-[color:var(--color-navy)] ${
+                  active ? "site-nav-link--active text-[color:var(--color-navy)]" : ""
                 }`}
               >
                 {label}
@@ -155,17 +148,9 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-3">
           <AuthControl />
-          {/*
-            BADGE REMOVED: "BETA" previously sat next to Express here.
-            Per explicit decision, Express is the primary
-            differentiator, not a side experiment — a beta tag directly
-            undercut that framing. The link itself, active-state
-            highlighting, and route are unchanged; only the badge is
-            gone.
-          */}
           <Link
             href="/express"
-            className={`rounded-full border border-[color:var(--color-navy)] px-3 py-1.5 text-xs font-semibold text-[color:var(--color-navy)] transition-colors hover:bg-[color:var(--color-navy-soft)] ${
+            className={`site-header-cta interactive-lift rounded-full border border-[color:var(--color-navy)] px-3 py-1.5 text-xs font-semibold text-[color:var(--color-navy)] transition-colors hover:bg-[color:var(--color-navy-soft)] ${
               pathname?.startsWith("/express") ? "bg-[color:var(--color-navy-soft)]" : ""
             }`}
           >
@@ -173,13 +158,14 @@ export function SiteHeader() {
           </Link>
         </div>
       </div>
+      <span aria-hidden="true" className="header-accent-rich tricolor-rule--full absolute inset-x-0 bottom-0" />
     </header>
   );
 }
 
 export function SiteFooter() {
   return (
-    <footer className="mt-16 bg-[color:var(--color-navy)] text-[#C7D2E3]">
+    <footer className="gradient-footer mt-16 text-[#C7D2E3]">
       <div className="mx-auto grid max-w-7xl gap-8 px-5 py-10 text-sm sm:px-8 md:grid-cols-[1.5fr_1fr_1fr]">
         <div>
           <p className="flex items-center gap-2 font-semibold text-white">
@@ -203,6 +189,7 @@ export function SiteFooter() {
         </div>
         <div>
           <p className="font-semibold text-white">Official service</p>
+
           <a
             className="mt-2 inline-block text-[color:var(--color-saffron-soft)] underline underline-offset-2"
             href="https://rtionline.gov.in/"
