@@ -29,5 +29,7 @@ export function startPageTransition() {
  *  from page/feature components. */
 export function subscribePageTransition(listener: Listener) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
