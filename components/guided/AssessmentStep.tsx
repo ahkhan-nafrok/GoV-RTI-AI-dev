@@ -6,20 +6,11 @@ import { getChannelByCategory } from "@/lib/grievance-channels/search";
 import type { JourneyState, JourneyAction } from "./types";
 
 /**
- * Merges the old SuitabilityStep + GrievanceRedirectStep into one
- * screen, two boxes — built entirely from the SuitabilityResult Call 1
- * already returns (verdict, reasoningSummary, informationNeeds,
- * grievanceCategory). No new AI call.
- *
- * Box 1 — what we understood, and whether RTI fits.
- * Box 2 — what to do about it. If RTI fits: the information-needs
- * checklist + "Let's file RTI". If not: the real grievance channel +
- * a "Still file RTI" override — same escape-hatch concept the old
- * GrievanceRedirectStep had, now a single explicit, logged override
- * button instead of a link. The hard branch itself still lives in
- * lib/services/requestService.ts's startJourney() — this button only
- * ever calls CONTINUE_TO_AUTHORITY, same as the valid path; it never
- * bypasses the server-side check.
+ * REDESIGN PASS: only the primary "Let's file RTI" CTA gets the new
+ * gradient-cta-btn class (app/globals.css). "Still file RTI" stays a
+ * flat outline button — deliberate: gradient marks the primary path,
+ * outline marks the override/secondary path, same convention used on
+ * Home's CTAs. No other logic or markup changed from the original.
  */
 export function AssessmentStep({
   state,
@@ -75,7 +66,7 @@ export function AssessmentStep({
             <button
               type="button"
               onClick={() => proceedToAuthority(false)}
-              className="mt-5 rounded-full bg-[color:var(--color-navy)] px-5 py-3 font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)]"
+              className="gradient-cta-btn mt-5 rounded-full px-5 py-3 font-semibold text-white transition-colors"
             >
               Let&apos;s file RTI
             </button>
@@ -98,7 +89,7 @@ export function AssessmentStep({
                     href={channel.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-3 inline-block rounded-full bg-[color:var(--color-navy)] px-4 py-2 text-sm font-semibold text-white hover:bg-[color:var(--color-navy-hover)]"
+                    className="gradient-cta-btn mt-3 inline-block rounded-full px-4 py-2 text-sm font-semibold text-white"
                   >
                     Open this channel
                   </a>
