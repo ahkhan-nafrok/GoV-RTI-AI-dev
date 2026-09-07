@@ -27,14 +27,10 @@ import type { SuitabilityResult } from "@/lib/validation/schema";
  * INSTRUMENTED — the suitability call is the first real AI round-trip
  * in the Guided flow. Logic unchanged.
  *
- * RESTYLED (CODEBASE_AUDIT_AND_MIGRATION_PLAN.md §8 — the demo-prompt
- * chip row flagged as "a good Rich-only motion candidate"): each chip
- * button now carries MODE_CLASSES.demoChip plus demoChipStyle(index),
- * which together give Rich mode a short staggered fade-in on mount and
- * leave Light mode showing every chip instantly with no motion at all
- * (see app/globals.css's .demo-chip for the mode-gated definition).
- * Nothing else about the chips changed — same click handler, same
- * text, same layout.
+ * REDESIGN PASS: the primary submit button now uses gradient-cta-btn
+ * instead of a flat bg-navy/hover:bg-navy-hover pair. Everything else
+ * — the demo-chip stagger animation from the earlier restyle pass,
+ * the textarea, char counter — unchanged.
  */
 
 type SuitabilityResponse =
@@ -269,7 +265,7 @@ export function IntakeStep({
           type="button"
           onClick={begin}
           disabled={state.loading}
-          className="inline-flex items-center gap-2 rounded-full bg-[color:var(--color-navy)] px-5 py-3 font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)] disabled:cursor-not-allowed disabled:opacity-70"
+          className="gradient-cta-btn inline-flex items-center gap-2 rounded-full px-5 py-3 font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-70"
         >
           {state.loading ? (
             <LoadingButtonLabel label={guidedCopy.intake.loadingLabel} />
