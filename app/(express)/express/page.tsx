@@ -7,7 +7,11 @@ import { ExpressStageIndicator } from "@/components/express/ExpressStageIndicato
 import { expressCopy } from "@/lib/content/express-copy";
 import { searchAuthorities } from "@/lib/authorities/search";
 import { bandwidthEngine } from "@/lib/bandwidth/engine";
-/** SHELL SWAP: ExpressSiteShell -> AppShell + ExpressStageIndicator. Logic unchanged. */
+/** SHELL SWAP: ExpressSiteShell -> AppShell + ExpressStageIndicator. Logic unchanged.
+ *  REDESIGN PASS: primary "Start draft" CTA now uses gradient-cta-btn instead of a
+ *  flat bg-navy/hover:bg-navy-hover pair. Template picker cards stay as flat outline
+ *  cards — secondary/browse actions, not the primary CTA.
+ */
 
 const TEMPLATES = [
   {
@@ -112,7 +116,7 @@ async function startTemplate(template: (typeof TEMPLATES)[number]) {
           type="button"
           onClick={start}
           disabled={starting}
-          className="mt-6 rounded-full bg-[color:var(--color-navy)] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)] disabled:opacity-60"
+          className="gradient-cta-btn mt-6 rounded-full px-6 py-3 text-sm font-semibold text-white transition-colors disabled:opacity-60"
         >
           {starting ? "Starting…" : expressCopy.entry.ctaPrimary}
         </button>
