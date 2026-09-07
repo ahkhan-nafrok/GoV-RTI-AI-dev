@@ -8,7 +8,25 @@ const base = {
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
 };
+export function IconQuestion(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 1.7-2.4 3.4" />
+      <circle cx="12" cy="17" r="0.6" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
 
+export function IconCard(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="3" y="6" width="18" height="13" rx="1.5" />
+      <path d="M3 10.5h18" />
+      <path d="M6.5 14.5h4" />
+    </svg>
+  );
+}
 export function IconRoad(props: SVGProps<SVGSVGElement>) {
   return (
     <svg {...base} {...props}>
