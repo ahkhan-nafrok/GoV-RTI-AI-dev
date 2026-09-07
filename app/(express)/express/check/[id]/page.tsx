@@ -143,7 +143,7 @@ export default function ExpressCheckPage() {
               type="button"
               onClick={useSuggested}
               disabled={busy}
-              className="rounded-full bg-[color:var(--color-navy)] px-4 py-2 text-sm font-semibold text-white hover:bg-[color:var(--color-navy-hover)] disabled:opacity-60"
+              className="gradient-cta-btn interactive-lift rounded-full px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
             >
               {expressCopy.check.useSuggested}: {getAuthorityById(fit.suggestedAuthorityId)?.name}
             </button>
@@ -184,7 +184,7 @@ export default function ExpressCheckPage() {
           className={`rounded-full px-6 py-3 text-sm font-semibold transition-colors ${
             !canProceed
               ? "bg-[color:var(--color-border-warm)] text-[color:var(--color-ink-faint)]"
-              : "bg-[color:var(--color-navy)] text-white hover:bg-[color:var(--color-navy-hover)]"
+              : "gradient-cta-btn interactive-lift text-white"
           }`}
         >
           {expressCopy.check.ctaPrimary}
