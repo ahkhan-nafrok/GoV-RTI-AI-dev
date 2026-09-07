@@ -9,7 +9,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { bandwidthEngine } from "@/lib/bandwidth/engine";
-const primaryLinks = [
+export const primaryLinks = [
   ["Home", "/"],
   ["Submit request", "/submit-request"],
   ["First appeal", "/submit-first-appeal"],
