@@ -6,28 +6,6 @@ import { MODE_CLASSES } from "@/components/ui";
 
 const STORAGE_KEY = "rti-file-rti-guidelines-seen";
 
-/**
- * Scoped to /file-rti only — mounted once, on the entry page
- * (app/(official)/file-rti/page.tsx), right after the session gate
- * passes. Shown once per login session via sessionStorage, matching
- * this route's existing sessionStorage-bridge pattern rather than
- * adding a DB column for a one-time UI acknowledgement.
- *
- * sessionStorage access is wrapped in try/catch — private-browsing
- * contexts can throw on read/write; this is a convenience gate, not a
- * gate that should ever block filing if storage is unavailable.
- *
- * RESTYLED (CODEBASE_AUDIT_AND_MIGRATION_PLAN.md §8 — "modal fade/
- * scale-in is Rich-only; Light = instant toggle"): the dialog panel
- * previously had a hardcoded shadow-xl and appeared with no animation
- * at all. Now uses MODE_CLASSES.surfaceShadow (flat/bordered in Light,
- * elevated in Rich) and MODE_CLASSES.modalPop (instant appearance in
- * Light, a short fade/scale-in in Rich — see app/globals.css's
- * .modal-pop for why this is defined explicitly rather than leaning on
- * the global motion-kill alone). No logic changed: same
- * open/acknowledged state, same sessionStorage gate, same dismiss
- * behavior.
- */
 export function FileRtiGuidelinesModal() {
   const [open, setOpen] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
@@ -125,7 +103,7 @@ export function FileRtiGuidelinesModal() {
             type="button"
             onClick={dismiss}
             disabled={!acknowledged}
-            className="rounded-full bg-[color:var(--color-navy)] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[color:var(--color-navy-hover)] disabled:opacity-50"
+            className="gradient-cta-btn interactive-lift rounded-full px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
           >
             Continue
           </button>
