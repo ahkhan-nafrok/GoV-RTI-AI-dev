@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppShell, Breadcrumbs } from "@/components/site-shell";
-import { ErrorState } from "@/components/ui";
+import { ErrorState, MODE_CLASSES } from "@/components/ui";
 import { IconCheck } from "@/components/home/icons";
 import { bandwidthEngine } from "@/lib/bandwidth/engine";
 
@@ -19,7 +19,7 @@ export default function AppealConfirmation() {
     | { status: "done"; regNo: string; registrationNumber: string }
   >({ status: "loading" });
 
-  useEffect(() => {
+ useEffect(() => {
     const rawGate = sessionStorage.getItem("rti-appeal-gate");
     const rawForm = sessionStorage.getItem("rti-appeal-form");
     if (!rawGate || !rawForm) {
@@ -87,7 +87,7 @@ export default function AppealConfirmation() {
   return (
     <AppShell>
       <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "First Appeal", href: "/submit-first-appeal" }, { label: "Confirmation" }]} />
-      <div className="rounded-2xl border border-[color:var(--color-ashoka)]/20 bg-[color:var(--color-ashoka-soft)] p-8 text-center shadow-sm">
+      <div className={`rounded-2xl border border-[color:var(--color-ashoka)]/20 bg-[color:var(--color-ashoka-soft)] p-8 text-center ${MODE_CLASSES.surfaceShadow}`}>
         <span className="mx-auto grid size-14 place-items-center rounded-full bg-[color:var(--color-ashoka)] text-white">
           <IconCheck className="size-7" />
         </span>
@@ -125,15 +125,15 @@ export default function AppealConfirmation() {
       </div>
 
       <div className="mt-6 flex justify-center gap-3">
-        <a
-          href="/view-status"
+        
+         <a href="/view-status"
           className="rounded-full border border-[color:var(--color-border-warm)] px-6 py-3 text-sm font-semibold text-[color:var(--color-navy)] no-underline transition-colors hover:border-[color:var(--color-navy)] hover:bg-[color:var(--color-navy-soft)]"
         >
           Track Status
         </a>
-        <a
-          href="/"
-          className="rounded-full bg-[color:var(--color-navy)] px-6 py-3 text-sm font-semibold text-white no-underline transition-colors hover:bg-[color:var(--color-navy-hover)]"
+        
+         <a href="/"
+          className="gradient-cta-btn interactive-lift rounded-full px-6 py-3 text-sm font-semibold text-white no-underline transition-colors"
         >
           Return Home
         </a>
