@@ -8,7 +8,6 @@ import { expressCopy } from "@/lib/content/express-copy";
 import { IconCheck } from "@/components/home/icons";
 import { bandwidthEngine } from "@/lib/bandwidth/engine";
 
-/** INSTRUMENTED — this is the finalize call, a named "filing POST" priority. Logic unchanged, still idempotent. */
 function ConfirmationContent() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -17,7 +16,6 @@ function ConfirmationContent() {
     | { status: "error"; message: string }
     | { status: "done"; registrationNumber: string }
   >({ status: "loading" });
-
   useEffect(() => {
     bandwidthEngine
       .measureFetch(`/api/express/file/${id}`, { method: "POST" })
@@ -55,15 +53,15 @@ function ConfirmationContent() {
           </p>
           <p className="font-mono-num mt-1 text-lg font-bold text-[color:var(--color-navy)]">{state.registrationNumber}</p>
           <div className="mt-5 flex justify-center gap-3">
-            <a
-              href="/view-status"
+            
+             <a href="/view-status"
               className="rounded-full border border-[color:var(--color-border-warm)] px-5 py-2.5 text-sm font-semibold text-[color:var(--color-navy)] no-underline transition-colors hover:bg-[color:var(--color-navy-soft)]"
             >
               {expressCopy.confirmation.trackStatus}
             </a>
-            <a
-              href="/"
-              className="rounded-full bg-[color:var(--color-navy)] px-5 py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-[color:var(--color-navy-hover)]"
+            
+             <a  href="/"
+              className="gradient-cta-btn rounded-full px-5 py-2.5 text-sm font-semibold text-white no-underline transition-colors"
             >
               {expressCopy.confirmation.home}
             </a>
